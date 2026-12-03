@@ -1,112 +1,76 @@
 # Défi Jour 1 → Dernier Jour
 
-Projet collaboratif · Base de données (Next.js + Vercel + Supabase).
+Gestion du parcours collaborateur (arrivée → départ). Next.js 15 (App Router), React 19, Tailwind 4, Supabase.
+Interface en français (par défaut) et en anglais.
 
-## Installation (10 min)
-
-1. Créer le projet sur supabase.com → **SQL Editor** → coller et exécuter `schema.sql`.
-2. **Authentication → Users → Add user** (cocher *Auto Confirm User*) :
-   `rh@demo.fr`, `it@demo.fr`, `manager@demo.fr`, `admin@demo.fr` — mot de passe `Demo1234!`
-3. **SQL Editor** → exécuter `seed.sql`.
-4. **Authentication → Providers → Email** : désactiver *Allow new users to sign up* (comptes créés par l'admin uniquement).
-5. Générer les types TypeScript :
-   `npx supabase gen types typescript --project-id <ID> > types/database.ts`
-
-## Schéma
-
-```mermaid
-erDiagram
-  PROFILES ||--o{ EMPLOYEES : "manage (manager_id)"
-  EMPLOYEES ||--|| ONBOARDINGS : "a un"
-  EMPLOYEES ||--o| OFFBOARDINGS : "a un"
-  ONBOARDINGS ||--o{ TASKS : "génère"
-  OFFBOARDINGS ||--o{ TASKS : "génère"
-  ONBOARDINGS ||--o{ EQUIPMENT_REQUESTS : "demande d'investissement"
-  EMPLOYEES ||--o{ EQUIPMENT : "attribué à"
-  PROFILES ||--o{ NOTIFICATIONS : "reçoit"
-  EMPLOYEES ||--o{ ACTIVITY_LOGS : "historique"
-  TASK_TEMPLATES ||..o{ TASKS : "modèle"
-  WORKFLOW_TRANSITIONS ||..o{ ONBOARDINGS : "règles"
-```
-
-| Table | Rôle |
-|---|---|
-| `profiles` | Utilisateurs de l'app (lié à `auth.users`) + rôle `rh / it / manager / admin` + fuseau horaire |
-| `employees` | Les personnes qui arrivent / partent |
-| `onboardings` | 1 dossier d'arrivée par employé, **créé automatiquement** |
-| `offboardings` | Dossier de départ, `mail_closure_date` calculée (départ + N jours) |
-| `workflow_transitions` | Qui peut passer de quel état à quel état (+ texte du bouton) |
-| `task_templates` → `tasks` | Checklist générée automatiquement par département |
-| `equipment` / `equipment_requests` | Stock + demandes d'investissement |
-| `notifications` | Boîte de réception de chaque utilisateur (temps réel) |
-| `activity_logs` | Qui a fait quoi et quand (écrit uniquement par la base) |
-| `app_settings` | Horloge de démo, durée de suivi mail |
-
-**Vues :** `dashboard_stats` (cartes), `workflow_board` (« Qui bloque ? »), `my_tasks` (« Mes actions »).
-
-## Flux
-
-```
-Onboarding : demande_rh ─RH→ verif_it ─IT→ creation_compte ─IT→ recap_manager ─Manager→ termine
-                               │  ▲
-          demande d'investissement │  matériel reçu (automatique)
-                               ▼  │
-                             en_pause
-
-Offboarding : depart_declare ─(auto le jour J)→ suivi_mail ─(auto J+30)→ fermeture_en_attente ─IT→ ferme ─RH→ archive
-              rappels J-7 et J-1 à IT + manager
-```
-
-## Ce qui est automatique (dans la base)
-
-- Créer un employé → dossier d'onboarding + 6 tâches + notification RH
-- Créer une demande d'investissement → **pause automatique** + notification admin
-- Matériel reçu → **reprise automatique** + notification IT
-- Passage à `recap_manager` → le manager reçoit le **récapitulatif** (adresse + tâches faites)
-- Déclarer un départ → tâches + notifications IT et manager (« qui surveille la boîte ? »)
-- Fermeture du compte → le matériel revient en stock
-- Chaque action → ligne dans `activity_logs`
-- La base **refuse** : création de compte si matériel en attente, fermeture avant la fin du suivi mail, toute transition non autorisée pour le rôle
-
-## Côté Next.js
+## Lancer en local, sans Docker ni projet Supabase
 
 ```bash
-npm i @supabase/supabase-js @supabase/ssr
+npm install
+npm run local        # backend de test local + application sur http://localhost:3000
 ```
 
-```ts
-// Lire (la RLS filtre selon le rôle connecté)
-const { data: stats } = await supabase.from('dashboard_stats').select().single()
-const { data: board } = await supabase.from('workflow_board').select().order('jours_en_attente', { ascending: false })
-const { data: todo }  = await supabase.from('my_tasks').select().order('due_date')
+`PORT=3100 npm run local` si le port 3000 est pris.
 
-// Boutons d'action : les transitions possibles pour le rôle courant
-const { data: actions } = await supabase.from('workflow_transitions')
-  .select('to_status,label').eq('workflow', 'onboarding').eq('from_status', dossier.status).eq('allowed_role', role)
+Le premier lancement crée une base embarquée dans `.local-db/` avec des données **fictives** et un compte de test
+par rôle. Les identifiants (mots de passe aléatoires) sont écrits dans `.local-db/test-accounts.txt`, ignoré par git.
+Supprimer `.local-db/` repart de zéro.
 
-// Faire avancer un dossier (erreur claire si interdit)
-const { error } = await supabase.rpc('transition_onboarding', { p_id, p_to: 'verif_it', p_note: null })
-await supabase.rpc('transition_offboarding', { p_id, p_to: 'ferme' })
+Ce backend imite le sous-ensemble de Supabase utilisé par l'application. Il sert aux tests et à la démonstration
+locale, **jamais en production**.
 
-// Bouton démo « ⏩ +7 jours »
-const { data } = await supabase.rpc('advance_clock', { p_days: 7 })
+## Brancher un projet Supabase
 
-// Cocher une tâche
-await supabase.from('tasks').update({ status: 'fait' }).eq('id', taskId)
+1. Copier `.env.example` vers `.env.local` et renseigner les clés.
+2. Appliquer les migrations de `supabase/migrations/` **dans l'ordre**, d'abord sur un projet de test.
+   Les migrations `20261204…` retirent d'anciens déclencheurs, droits d'écriture directe et fonctions
+   (`transition_onboarding`, `transition_offboarding`, `advance_clock`) : toute intégration qui les utilise cessera
+   de fonctionner. Faire une sauvegarde avant.
+3. **Authentication → Providers → Email** : désactiver *Allow new users to sign up* (comptes créés par un administrateur).
+4. Créer les comptes dans **Authentication → Users**. Le rôle vient uniquement de `app_metadata.role`
+   (`rh`, `it`, `manager`, `admin`) ou de la page **Paramètres → Utilisateurs et rôles**. Un compte sans rôle ne voit rien.
+5. Activer l'extension `pg_cron` pour les rappels et alertes de retard (fonction `run_automations()`),
+   ou appeler régulièrement `/api/emails`, qui l'exécute avant d'envoyer les e-mails.
+6. Vérifier que le bucket privé `employee-photos` existe.
 
-// Cloche en temps réel
-supabase.channel('notifs').on('postgres_changes',
-  { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` },
-  (p) => setNotifs((n) => [p.new, ...n])).subscribe()
-```
+## Règles métier
 
-**Rappels automatiques :** dans Supabase, activer l'extension `pg_cron` et exécuter la ligne commentée à la fin de `schema.sql` (Vercel Cron en plan Hobby ne tourne qu'une fois par jour). Pour la démo, le bouton ⏩ suffit.
+- Toute modification passe par une fonction de la base, qui vérifie le rôle de l'appelant et agit de façon atomique.
+  Les écritures directes dans les tables sont refusées (hors notifications lues et préférences).
+- La visibilité est filtrée par la sécurité au niveau des lignes (RLS) : un manager voit son équipe.
+- Les comptes ne sont **jamais fermés automatiquement** : l'IT confirme après la période de suivi, les approbations,
+  le retour du matériel et la revue des accès.
+- Aucune messagerie ni aucun annuaire externe n'est modifié par l'application.
 
-**E-mails :** route `app/api/emails/route.ts` (clé `SUPABASE_SERVICE_ROLE_KEY`, jamais côté client) qui lit
-`notifications where email_status = 'a_envoyer'`, envoie via Nodemailer + Ethereal, puis enregistre `email_status = 'envoye'` et `email_preview_url`.
-Le destinataire est l'e-mail du compte `auth.users` correspondant à `recipient_id`.
-La route exige le header `Authorization: Bearer <CRON_SECRET>` :
+## E-mails
+
+La route `app/api/emails/route.ts` (clé `SUPABASE_SERVICE_ROLE_KEY`, jamais côté client) exécute `run_automations()`,
+puis envoie les notifications en attente via Nodemailer. Elle exige l'en-tête `Authorization: Bearer <CRON_SECRET>` :
 
 ```powershell
 Invoke-RestMethod -Method Post http://localhost:3000/api/emails -Headers @{ Authorization = "Bearer $env:CRON_SECRET" }
 ```
+
+## Vérifications
+
+```bash
+npm run typecheck
+npm run lint
+npm test             # permissions et les deux parcours, sur les vraies migrations (base embarquée)
+npm run build
+```
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `app/` | Routes Next.js, page de connexion, route d'e-mails |
+| `features/`, `components/` | Écrans et composants |
+| `lib/data/` | Lecture des tables et conversion vers l'état de l'application |
+| `lib/store.tsx` | Actions (appels des fonctions de la base) |
+| `lib/i18n/` | Dictionnaires français |
+| `supabase/migrations/` | Schéma, sécurité, automatisations |
+| `scripts/local-backend/` | Backend de test local |
+| `tests/` | Tests |
+
+Voir `docs/frontend-integration-plan.md` pour les décisions d'intégration.

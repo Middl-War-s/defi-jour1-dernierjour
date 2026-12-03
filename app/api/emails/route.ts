@@ -2,13 +2,15 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { tr, type Vars } from "@/lib/i18n/t";
 
 type PendingNotification = {
   id: string;
   recipient_id: string;
   type: string | null;
   title: string | null;
-  message: string | null;
+  body: string | null;
+  data: { title?: string; body?: string; vars?: Vars } | null;
   email_status: string | null;
 };
 
@@ -39,9 +41,16 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = createAdminClient();
 
+    // Reminders and overdue alerts are created by the database job; run it first so they go out now.
+    // It never closes an account.
+    const automation = await supabase.rpc("run_automations");
+    if (automation.error) {
+      return NextResponse.json({ error: automation.error.message }, { status: 500 });
+    }
+
     const { data: notifications, error } = await supabase
       .from("notifications")
-      .select("id, recipient_id, type, title, message, email_status")
+      .select("id, recipient_id, type, title, body, data, email_status")
       .eq("email_status", "a_envoyer")
       .order("created_at", { ascending: true });
 
@@ -87,11 +96,13 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        const message = notification.message ?? "";
+        const vars = notification.data?.vars;
+        const message = tr(notification.data?.body ?? notification.body ?? "", vars);
+        const subject = tr(notification.data?.title ?? notification.title ?? "", vars);
         const info = await transporter.sendMail({
           from: process.env.MAIL_FROM ?? "DefiRH <no-reply@defirh.demo>",
           to,
-          subject: notification.title ?? `Notification ${notification.type ?? ""}`.trim(),
+          subject: subject || `Notification ${notification.type ?? ""}`.trim(),
           text: message,
           html: `<p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>`,
         });
@@ -103,6 +114,7 @@ export async function POST(request: NextRequest) {
           .update({
             email_status: "envoye",
             email_preview_url: previewUrl,
+            email_sent_at: new Date().toISOString(),
           })
           .eq("id", notification.id);
 
