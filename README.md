@@ -45,7 +45,13 @@ locale, **jamais en production**.
 ## E-mails
 
 La route `app/api/emails/route.ts` (clé `SUPABASE_SERVICE_ROLE_KEY`, jamais côté client) exécute `run_automations()`,
-puis envoie les notifications en attente via Nodemailer. Elle exige l'en-tête `Authorization: Bearer <CRON_SECRET>` :
+puis envoie les notifications en attente via Nodemailer, à l'adresse `profiles.email` du destinataire.
+
+Le fournisseur SMTP est choisi par `EMAIL_PROVIDER` ([lib/email/provider.ts](lib/email/provider.ts), variables dans
+`.env.example`) : `ethereal` (défaut) redirige tout vers la boîte de test, `brevo` envoie réellement.
+La colonne `email_sent_at` n'est pas renseignée.
+
+Elle exige l'en-tête `Authorization: Bearer <CRON_SECRET>` :
 
 ```powershell
 Invoke-RestMethod -Method Post http://localhost:3000/api/emails -Headers @{ Authorization = "Bearer $env:CRON_SECRET" }
