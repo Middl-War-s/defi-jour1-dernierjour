@@ -2,13 +2,16 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createEmailProvider } from "@/lib/email/provider";
+import { tr, type Vars } from "@/lib/i18n/t";
 
 type PendingNotification = {
   id: string;
   recipient_id: string;
   type: string | null;
   title: string | null;
-  message: string | null;
+  body: string | null;
+  data: { title?: string; body?: string; vars?: Vars } | null;
   email_status: string | null;
 };
 
@@ -39,9 +42,16 @@ export async function POST(request: NextRequest) {
   try {
     const supabase = createAdminClient();
 
+    // Reminders and overdue alerts are created by the database job; run it first so they go out now.
+    // It never closes an account.
+    const automation = await supabase.rpc("run_automations");
+    if (automation.error) {
+      return NextResponse.json({ error: automation.error.message }, { status: 500 });
+    }
+
     const { data: notifications, error } = await supabase
       .from("notifications")
-      .select("id, recipient_id, type, title, message, email_status")
+      .select("id, recipient_id, type, title, body, data, email_status")
       .eq("email_status", "a_envoyer")
       .order("created_at", { ascending: true });
 
@@ -54,31 +64,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ sent: 0, results: [] });
     }
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT ?? 587),
-      secure: false,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
+    // A configuration or read error stops here, so the notifications stay pending.
+    const { transporter, from, testRecipient } = createEmailProvider();
 
-    const emailCache = new Map<string, string | null>();
-    async function recipientEmail(userId: string) {
-      if (!emailCache.has(userId)) {
-        const { data } = await supabase.auth.admin.getUserById(userId);
-        emailCache.set(userId, data.user?.email ?? null);
-      }
-      return emailCache.get(userId) ?? null;
+    const { data: profiles, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, email")
+      .in("id", [...new Set(pending.map((n) => n.recipient_id))]);
+
+    if (profileError) {
+      return NextResponse.json({ error: profileError.message }, { status: 500 });
     }
+
+    const emails = new Map((profiles ?? []).map((p) => [p.id as string, p.email as string | null]));
 
     const results: Array<{ id: string; status: string; to?: string; previewUrl?: string }> = [];
 
     for (const notification of pending) {
       try {
-        const to = await recipientEmail(notification.recipient_id);
-        if (!to) {
+        const recipient = emails.get(notification.recipient_id);
+        if (!recipient) {
           await supabase
             .from("notifications")
             .update({ email_status: "erreur" })
@@ -87,11 +92,15 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        const message = notification.message ?? "";
+        const vars = notification.data?.vars;
+        const message = tr(notification.data?.body ?? notification.body ?? "", vars);
+        const subject = tr(notification.data?.title ?? notification.title ?? "", vars);
+        // Ethereal is a test mailbox: everything goes to its own account. Brevo reaches the real recipient.
+        const to = testRecipient ?? recipient;
         const info = await transporter.sendMail({
-          from: process.env.MAIL_FROM ?? "DefiRH <no-reply@defirh.demo>",
+          from,
           to,
-          subject: notification.title ?? `Notification ${notification.type ?? ""}`.trim(),
+          subject: subject || `Notification ${notification.type ?? ""}`.trim(),
           text: message,
           html: `<p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>`,
         });

@@ -27,3 +27,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local test backend and scratch files (never committed)
+/.local-db/
+/.tmp/

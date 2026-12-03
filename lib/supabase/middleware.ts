@@ -1,6 +1,8 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const PUBLIC_PATHS = ["/signin"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -25,8 +27,28 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Rafraîchit la session auth si nécessaire. Ne pas retirer.
-  await supabase.auth.getUser();
+  // Refreshes the auth session when needed. Do not remove.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname, search } = request.nextUrl;
+  // API routes answer for themselves (the e-mail job authenticates with its own secret).
+  if (pathname.startsWith("/api/")) return supabaseResponse;
+
+  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (!user && !isPublic) return redirect(request, supabaseResponse, "/signin", pathname === "/" ? "" : pathname + search);
+  if (user && isPublic) return redirect(request, supabaseResponse, "/", "");
 
   return supabaseResponse;
+}
+
+/** Redirects while keeping any refreshed auth cookies. */
+function redirect(request: NextRequest, from: NextResponse, to: string, next: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = to;
+  url.search = next ? `?next=${encodeURIComponent(next)}` : "";
+  const response = NextResponse.redirect(url);
+  from.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+  return response;
 }
