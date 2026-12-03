@@ -1,5 +1,6 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type PendingNotification = {
@@ -11,7 +12,30 @@ type PendingNotification = {
   email_status: string | null;
 };
 
-export async function POST() {
+function isAuthorized(request: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const header = request.headers.get("authorization") ?? "";
+  // Hash both sides so timingSafeEqual gets equal-length buffers.
+  const expected = createHash("sha256").update(`Bearer ${secret}`).digest();
+  const received = createHash("sha256").update(header).digest();
+  return timingSafeEqual(expected, received);
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function POST(request: NextRequest) {
+  if (!isAuthorized(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const supabase = createAdminClient();
 
@@ -40,16 +64,36 @@ export async function POST() {
       },
     });
 
-    const results: Array<{ id: string; status: string; previewUrl?: string | false }> = [];
+    const emailCache = new Map<string, string | null>();
+    async function recipientEmail(userId: string) {
+      if (!emailCache.has(userId)) {
+        const { data } = await supabase.auth.admin.getUserById(userId);
+        emailCache.set(userId, data.user?.email ?? null);
+      }
+      return emailCache.get(userId) ?? null;
+    }
+
+    const results: Array<{ id: string; status: string; to?: string; previewUrl?: string }> = [];
 
     for (const notification of pending) {
       try {
+        const to = await recipientEmail(notification.recipient_id);
+        if (!to) {
+          await supabase
+            .from("notifications")
+            .update({ email_status: "erreur" })
+            .eq("id", notification.id);
+          results.push({ id: notification.id, status: "send_error:recipient_without_email" });
+          continue;
+        }
+
+        const message = notification.message ?? "";
         const info = await transporter.sendMail({
           from: process.env.MAIL_FROM ?? "DefiRH <no-reply@defirh.demo>",
-          to: process.env.SMTP_USER ?? "demo@ethereal.email",
+          to,
           subject: notification.title ?? `Notification ${notification.type ?? ""}`.trim(),
-          text: notification.message ?? "",
-          html: `<p>${(notification.message ?? "").replace(/\n/g, "<br/>")}</p>`,
+          text: message,
+          html: `<p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>`,
         });
 
         const previewUrl = nodemailer.getTestMessageUrl(info) || null;
@@ -70,6 +114,7 @@ export async function POST() {
         results.push({
           id: notification.id,
           status: "envoye",
+          to,
           previewUrl: previewUrl ?? undefined,
         });
       } catch (sendError) {
@@ -88,3 +133,6 @@ export async function POST() {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+// Vercel Cron calls with GET + "Authorization: Bearer <CRON_SECRET>".
+export const GET = POST;
