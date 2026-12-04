@@ -1,4 +1,4 @@
-import type { AppState, OffboardingCase, OnboardingCase, Priority, Role, Task, Team } from './types'
+import type { AppState, Employee, OffboardingCase, OnboardingCase, Priority, Role, Task, Team } from './types'
 import { tr } from './i18n/t'
 import { addDays, daysFromToday, fmtDate, pct, todayISO } from './utils'
 
@@ -203,12 +203,17 @@ const MATRIX: Record<Role, Permission[]> = {
   hr: ['employee.create', 'employee.edit', 'onboarding.create', 'onboarding.pause', 'offboarding.create', 'retention.manage', 'reports.view', 'audit.view'],
   it: ['equipment.manage', 'account.manage', 'closure.confirm', 'reports.view'],
   manager: ['approve', 'reports.view'],
-  // The System Administrator can do everything the other roles can.
-  admin: ['employee.create', 'employee.edit', 'onboarding.create', 'onboarding.pause', 'account.approve', 'retention.manage', 'data.anonymize', 'offboarding.create', 'equipment.manage', 'account.manage', 'closure.confirm', 'approve', 'settings.workflow', 'users.manage', 'audit.view', 'reports.view'],
+  // The System Administrator can do everything the other roles can, except create employee requests and departures (HR only).
+  admin: ['employee.edit', 'onboarding.pause', 'account.approve', 'retention.manage', 'data.anonymize', 'equipment.manage', 'account.manage', 'closure.confirm', 'approve', 'settings.workflow', 'users.manage', 'audit.view', 'reports.view'],
 }
 
 export function can(role: Role, p: Permission) {
   return MATRIX[role].includes(p)
+}
+
+/** Mirrors create_departure: a current arrival cannot be declared leaving before its start date. */
+export function notStartedYet(e: Employee, today = todayISO()) {
+  return !!e.arrivalOpen && e.startDate > today
 }
 
 export const ROLE_LABEL: Record<Role, string> = {

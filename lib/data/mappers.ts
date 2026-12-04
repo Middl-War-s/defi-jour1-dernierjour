@@ -146,6 +146,7 @@ export function toState(db: Database, ctx: MapContext): AppState {
       photo: e.photo_path ? ctx.photos.get(e.photo_path) : undefined,
       hue: hueOf(e.id),
       invitedAt: e.invited_at ?? undefined,
+      arrivalOpen: onb?.flow_version === 2 && !onb.completed_at,
     }
   })
   const logins = new Set(db.employees.map((e) => e.user_id))

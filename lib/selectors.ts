@@ -6,6 +6,11 @@ export function directory(s: AppState) {
   return s.employees.filter((e) => !e.staff)
 }
 
+/** Everyone with an employee record and no departure file yet. */
+export function departureCandidates(s: AppState) {
+  return directory(s).filter((e) => !s.offboarding.some((c) => c.employeeId === e.id))
+}
+
 export function visibleNotifications(s: AppState, role: Role): AppNotification[] {
   return s.notifications.filter((n) => (role === 'admin' || n.roles.includes(role)) && s.settings.notificationPrefs[n.category] !== false)
 }

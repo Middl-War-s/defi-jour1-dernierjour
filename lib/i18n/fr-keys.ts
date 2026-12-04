@@ -116,7 +116,7 @@ export const FR_KEYS: Record<string, string> = {
   'Since {date} · {n} assigned asset(s) to recover': 'Depuis le {date} · {n} équipement(s) attribué(s) à récupérer',
 
   // onboarding
-  'Ask HR or a System Administrator to create the request.': 'Demandez aux RH ou à un administrateur système de créer la demande.',
+  'Ask HR to create the request.': 'Demandez aux RH de créer la demande.',
   '{name} — 22 tasks generated and IT has been notified.': '{name} — 22 tâches générées et l’IT a été notifiée.',
   'Mailbox and directory identity, created by IT.': 'Messagerie et identité dans l’annuaire, créées par l’IT.',
   Photo: 'Photo',

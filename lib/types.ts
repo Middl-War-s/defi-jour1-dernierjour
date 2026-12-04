@@ -36,6 +36,8 @@ export interface Employee {
   invitedAt?: string // their own access was e-mailed
   /** Set for application users (HR, IT, managers) who are not rows of the employee directory. */
   staff?: Role
+  /** An onboarding of the current workflow is still open. */
+  arrivalOpen?: boolean
 }
 
 export interface AppUser {

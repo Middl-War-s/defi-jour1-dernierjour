@@ -82,7 +82,7 @@ export function OnboardingPage() {
           canCreate ? (
             <Button icon={Plus} onClick={() => navigate('/onboarding/new')}>{tr('Create Employee Request')}</Button>
           ) : (
-            <Badge tone="neutral" icon={Lock}>{tr('Requests are created by HR and Admin')}</Badge>
+            <Badge tone="neutral" icon={Lock}>{tr('Requests are created by HR')}</Badge>
           )
         }
       />

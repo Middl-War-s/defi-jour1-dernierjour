@@ -1,4 +1,4 @@
-import { directory } from '../../lib/selectors'
+import { departureCandidates } from '../../lib/selectors'
 import { tr } from '../../lib/i18n/t'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from '../../lib/router'
@@ -7,7 +7,7 @@ import { useStore, type NewDepartureForm } from '../../lib/store'
 import type { DepartureReason } from '../../lib/types'
 import { RetentionFields } from './Retention'
 import { addDays, cn, daysFromToday, fmtDate, fullName, relativeDay, todayISO } from '../../lib/utils'
-import { can, closureBlockers, OFFBOARDING_STEPS, offboardingProgress, offboardingStatus, reminderDate, type OffboardingStatus } from '../../lib/workflow'
+import { can, closureBlockers, notStartedYet, OFFBOARDING_STEPS, offboardingProgress, offboardingStatus, reminderDate, type OffboardingStatus } from '../../lib/workflow'
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchInput, Segmented, Select, StatCard, Textarea, useToast } from '../../components/ui'
 import { OffboardingStatusBadge } from '../../components/status'
 
@@ -54,7 +54,7 @@ export function OffboardingPage() {
           canCreate ? (
             <Button icon={Plus} onClick={() => setCreating(true)}>{tr('Declare departure')}</Button>
           ) : (
-            <Badge icon={Lock}>{tr('Departures are declared by HR and Admin')}</Badge>
+            <Badge icon={Lock}>{tr('Departures are declared by HR')}</Badge>
           )
         }
       />
@@ -181,7 +181,7 @@ export function OffboardingPage() {
 function NewDepartureModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const { state, actions, me } = useStore()
   const toast = useToast()
-  const candidates = directory(state).filter((e) => e.status === 'active' && !state.offboarding.some((c) => c.employeeId === e.id))
+  const candidates = departureCandidates(state)
   const hrPeople = state.employees.filter((e) => e.staff === 'hr' || e.staff === 'admin')
   const itPeople = state.employees.filter((e) => e.staff === 'it' || e.staff === 'admin')
   const managers = state.employees.filter((e) => e.staff === 'manager' || e.staff === 'admin')
@@ -239,8 +239,9 @@ function NewDepartureModal({ open, onClose, onCreated }: { open: boolean; onClos
           >
             <option value="">{tr('Select an employee')}</option>
             {candidates.map((e) => (
-              <option key={e.id} value={e.id}>
+              <option key={e.id} value={e.id} disabled={notStartedYet(e)}>
                 {fullName(e)} — {tr(e.title)}
+                {notStartedYet(e) ? ` · ${tr('not arrived yet (starts {date})', { date: fmtDate(e.startDate) })}` : ''}
               </option>
             ))}
           </Select>

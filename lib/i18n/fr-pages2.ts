@@ -119,7 +119,8 @@ export const FR_PAGES2: Record<string, string> = {
   'Declare a departure': 'Déclarer un départ',
   'Declare departure': 'Déclarer le départ',
   'Departure declared': 'Départ déclaré',
-  'Departures are declared by HR and Admin': 'Les départs sont déclarés par les RH et l’admin',
+  'Departures are declared by HR': 'Les départs sont déclarés par les RH',
+  'not arrived yet (starts {date})': 'pas encore arrivé (début le {date})',
   'Declared departures will appear in this list.': 'Les départs déclarés apparaîtront dans cette liste.',
   'Step 01 of the offboarding workflow. The access review is assigned to IT immediately.':
     'Étape 01 du workflow de départ. La revue des accès est attribuée immédiatement à l’IT.',

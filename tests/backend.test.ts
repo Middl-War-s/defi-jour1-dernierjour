@@ -72,6 +72,8 @@ describe('onboarding workflow', () => {
   it('is created by HR only, with 22 tasks and one request per item', async () => {
     await refused(u.it, 'create_onboarding', { p: await request('a@example.com') })
     await refused(u.manager, 'create_onboarding', { p: await request('a@example.com') })
+    await refused(u.admin, 'create_onboarding', { p: await request('a@example.com') })
+    await refused(u.hr, 'create_onboarding_record', { p: await request('a@example.com') }) // only through create_onboarding
     caseId = await call(u.hr, 'create_onboarding', { p: await request('lina.perrin@example.com') })
     employeeId = (await one<{ employee_id: string }>('select employee_id from onboardings where id = $1', [caseId])).employee_id
     expect(await one('select count(*)::int as n from tasks where onboarding_id = $1', [caseId])).toEqual({ n: 22 })
@@ -192,6 +194,21 @@ describe('pausing an onboarding', () => {
   })
 })
 
+describe('who can be declared leaving', () => {
+  const departure = async (employeeId: string) => ({ employeeId, departureDate: await day(60), reason: 'Resignation', hrId: u.hr, itId: u.it, managerId: u.manager, notes: '' })
+
+  it('refuses a current arrival that has not started, but accepts an older unfinished file', async () => {
+    const id = await call(u.hr, 'create_onboarding', { p: await request('nina.future@example.com') })
+    const arriving = (await one<{ employee_id: string }>('select employee_id from onboardings where id = $1', [id])).employee_id
+    await refused(u.hr, 'declare_departure', { p: await departure(arriving) }, /not started/)
+
+    const older = (await one<{ id: string }>(`insert into employees (first_name, last_name, department, start_date, manager_id)
+      values ('Olga', 'Older', 'Sales', app_today() + 10, $1) returning id`, [u.manager])).id
+    await db.query('insert into onboardings (employee_id) values ($1)', [older])
+    expect(await call(u.hr, 'declare_departure', { p: await departure(older) })).toBeTruthy()
+  })
+})
+
 describe('offboarding workflow', () => {
   let caseId: string
   let employeeId: string
@@ -204,6 +221,7 @@ describe('offboarding workflow', () => {
     await refused(u.hr, 'create_departure', { p }) // only through declare_departure
     await refused(u.manager, 'declare_departure', { p })
     await refused(u.it, 'declare_departure', { p })
+    await refused(u.admin, 'declare_departure', { p })
     await refused(u.hr, 'declare_departure', { p: { ...p, retentionClass: 'long' } }, /reason/)
     caseId = await call(u.hr, 'declare_departure', { p })
     await refused(u.hr, 'declare_departure', { p }, /already exists/)
