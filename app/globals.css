@@ -1,0 +1,428 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   FläktGroup design tokens
+   Source: flaktgroup.com (Dec 2026) — steel blue #3C6378, deep navy
+   #2B4655 / #1A2A33, ink #2C2E33, neutral #F1F2F3, bronze logo
+   gradient #C2B59B → #7B6E5E, Source Sans typeface.
+   ------------------------------------------------------------------ */
+:root {
+  --brand: #3c6378;
+  --brand-strong: #2b4655;
+  --brand-ink: #1a2a33;
+  --brand-soft: #e9eff3;
+  --brand-softer: #f3f6f8;
+  --primary-bg: #3c6378;
+  --primary-bg-hover: #2b4655;
+  --primary-fg: #ffffff;
+
+  --accent: #796a59;
+  --accent-bright: #c2b59b;
+  --accent-soft: #f4f0ea;
+
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f8f9fa;
+  --surface-3: #eef0f2;
+  --text: #2c2e33;
+  --text-2: #5d616c;
+  --text-3: #686b73;
+  --border: #e3e5e9;
+  --border-strong: #d0d4d9;
+  --input-border: #888e95; /* form controls: 3:1 */
+
+  --success: #2b7a57;
+  --success-soft: #e6f3ec;
+  --warning: #a05d00;
+  --warning-soft: #fdf1df;
+  --danger: #c0392f;
+  --danger-soft: #fbe9e7;
+  --info: #2c6aa8;
+  --info-soft: #e6eff9;
+
+  --shadow-sm: 0 1px 2px rgb(26 42 51 / 0.05);
+  --shadow-md: 0 1px 2px rgb(26 42 51 / 0.04), 0 6px 20px -6px rgb(26 42 51 / 0.12);
+  --shadow-lg: 0 2px 6px rgb(26 42 51 / 0.06), 0 24px 48px -12px rgb(26 42 51 / 0.24);
+  --ring: rgb(60 99 120 / 0.45);
+  /* Chart series — validated (lightness, chroma, CVD ΔE ≥ 20) against the light surface */
+  --chart-1: #1f69a8;
+  --chart-2: #c2711f;
+  --chart-grid: #eceef1;
+  color-scheme: light;
+}
+
+.dark {
+  --brand: #8fb3c7;
+  --brand-strong: #b4cedc;
+  --brand-ink: #0b1216;
+  --brand-soft: rgb(143 179 199 / 0.14);
+  --brand-softer: rgb(143 179 199 / 0.07);
+  --primary-bg: #44718a;
+  --primary-bg-hover: #4f7f99;
+  --primary-fg: #ffffff;
+
+  --accent: #c9bca2;
+  --accent-bright: #c2b59b;
+  --accent-soft: rgb(194 181 155 / 0.12);
+
+  --bg: #0e1418;
+  --surface: #151d22;
+  --surface-2: #1a242a;
+  --surface-3: #212d34;
+  --text: #e9edf0;
+  --text-2: #a6b1b8;
+  --text-3: #8b959c;
+  --border: #253139;
+  --border-strong: #33424b;
+  --input-border: #63717a;
+
+  --success: #5cc493;
+  --success-soft: rgb(92 196 147 / 0.13);
+  --warning: #f0b45a;
+  --warning-soft: rgb(240 180 90 / 0.13);
+  --danger: #f2837a;
+  --danger-soft: rgb(242 131 122 / 0.13);
+  --info: #7fb0e6;
+  --info-soft: rgb(127 176 230 / 0.13);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 56px -12px rgb(0 0 0 / 0.65);
+  --ring: rgb(143 179 199 / 0.55);
+  /* Dark chart steps — validated against #151d22 */
+  --chart-1: #5b9fd0;
+  --chart-2: #d4843a;
+  --chart-grid: #222c33;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-softer: var(--brand-softer);
+  --color-primary: var(--primary-bg);
+  --color-primary-hover: var(--primary-bg-hover);
+  --color-on-primary: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-soft: var(--accent-soft);
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-input: var(--input-border);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --shadow-card: var(--shadow-md);
+  --shadow-soft: var(--shadow-sm);
+  --shadow-pop: var(--shadow-lg);
+  --radius-card: 16px;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--brand-soft);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet scrollbars */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Subtle brand airflow motif used in the hero (lines inspired by air movement) */
+.airflow {
+  background-image: repeating-linear-gradient(
+    115deg,
+    transparent 0 22px,
+    rgb(255 255 255 / 0.045) 22px 23px
+  );
+}
+
+/* Hero airflow lines: dashes travel along each curve, left → right, forever.
+   The dash pattern repeats every 400 units, so the loop is seamless. */
+@keyframes airflow-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -400;
+  }
+}
+.airflow-flow {
+  animation: airflow-flow 8s linear infinite;
+}
+
+/* Sparkles icon (New employees card): still at rest, plays once on hover / keyboard focus. */
+.sparkle-star,
+.sparkle-plus {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.group:hover .sparkle-star,
+.group:focus-visible .sparkle-star {
+  animation: sparkle-star 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.group:hover .sparkle-plus,
+.group:focus-visible .sparkle-plus {
+  animation: sparkle-plus 0.8s ease-out both;
+}
+.group:hover .sparkle-plus-b,
+.group:focus-visible .sparkle-plus-b {
+  animation-delay: 0.15s;
+}
+@keyframes sparkle-star {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(0.7) rotate(-20deg); }
+  70% { transform: scale(1.12) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes sparkle-plus {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  30% { transform: scale(0) rotate(0deg); opacity: 0; }
+  65% { transform: scale(1.35) rotate(90deg); opacity: 1; }
+  100% { transform: scale(1) rotate(90deg); opacity: 1; }
+}
+
+/* People icon (Total active employees card): the two colleagues slide out from behind the
+   front person, who bobs. Still at rest, plays once on hover / keyboard focus. */
+.people-front,
+.people-back {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.group:hover .people-front,
+.group:focus-visible .people-front {
+  animation: people-front 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.group:hover .people-back-left,
+.group:focus-visible .people-back-left {
+  animation: people-back-left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .people-back-right,
+.group:focus-visible .people-back-right {
+  animation: people-back-right 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+@keyframes people-front {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(14px) scale(0.94); }
+  70% { transform: translateY(-10px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes people-back-left {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(70px); }
+  100% { transform: translateX(0); }
+}
+@keyframes people-back-right {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(-70px); }
+  100% { transform: translateX(0); }
+}
+
+/* Person + icon (Onboarding in progress card): the person bobs, the "+" badge pops and its
+   cross turns. Still at rest, plays once on hover / keyboard focus. */
+.person-plus-person,
+.person-plus-badge,
+.person-plus-cross {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.person-plus-person {
+  transform-origin: center bottom;
+}
+.group:hover .person-plus-person,
+.group:focus-visible .person-plus-person {
+  animation: people-front 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.group:hover .person-plus-badge,
+.group:focus-visible .person-plus-badge {
+  animation: person-plus-badge 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .person-plus-cross,
+.group:focus-visible .person-plus-cross {
+  animation: person-plus-cross 0.8s ease-in-out 0.1s both;
+}
+@keyframes person-plus-badge {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.6); }
+  70% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes person-plus-cross {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+
+/* Developer icon (Pending IT requests card): the head nods, the glasses lift and the </>
+   brackets spread and snap back. Still at rest, plays once on hover / keyboard focus. */
+.dev-head,
+.dev-glasses,
+.dev-code-left,
+.dev-code-right,
+.dev-code-slash {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.dev-head {
+  transform-origin: center bottom;
+}
+.group:hover .dev-head,
+.group:focus-visible .dev-head {
+  animation: dev-head 0.9s ease-in-out;
+}
+.group:hover .dev-glasses,
+.group:focus-visible .dev-glasses {
+  animation: dev-glasses 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.group:hover .dev-code-left,
+.group:focus-visible .dev-code-left {
+  animation: dev-code-left 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .dev-code-right,
+.group:focus-visible .dev-code-right {
+  animation: dev-code-right 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .dev-code-slash,
+.group:focus-visible .dev-code-slash {
+  animation: dev-code-slash 0.7s ease-in-out 0.1s both;
+}
+@keyframes dev-head {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-6deg); }
+  60% { transform: rotate(4deg); }
+}
+@keyframes dev-glasses {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-22px); }
+}
+@keyframes dev-code-left {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(-26px); }
+}
+@keyframes dev-code-right {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(26px); }
+}
+@keyframes dev-code-slash {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Person − icon (Upcoming departures card): the person steps aside and back, the "−" badge
+   pops and its bar shrinks and stretches. Still at rest, plays once on hover / keyboard focus. */
+.person-minus-person,
+.person-minus-badge,
+.person-minus-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.person-minus-person {
+  transform-origin: center bottom;
+}
+.group:hover .person-minus-person,
+.group:focus-visible .person-minus-person {
+  animation: person-minus-person 0.9s ease-in-out;
+}
+.group:hover .person-minus-badge,
+.group:focus-visible .person-minus-badge {
+  animation: person-plus-badge 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .person-minus-bar,
+.group:focus-visible .person-minus-bar {
+  animation: person-minus-bar 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+}
+@keyframes person-minus-person {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  40% { transform: translateX(-28px) rotate(-5deg); }
+  70% { transform: translateX(6px) rotate(1deg); }
+}
+@keyframes person-minus-bar {
+  0% { transform: scaleX(1); }
+  35% { transform: scaleX(0.2); }
+  70% { transform: scaleX(1.25); }
+  100% { transform: scaleX(1); }
+}
+
+/* Approved-mail icon (Pending approvals card): the envelope lifts, the badge pops and the
+   check mark is drawn again. Still at rest, plays once on hover / keyboard focus. */
+.approve-envelope,
+.approve-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.approve-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.group:hover .approve-envelope,
+.group:focus-visible .approve-envelope {
+  animation: approve-envelope 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.group:hover .approve-badge,
+.group:focus-visible .approve-badge {
+  animation: person-plus-badge 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+}
+.group:hover .approve-check,
+.group:focus-visible .approve-check {
+  animation: approve-check 0.5s ease-out 0.35s both;
+}
+@keyframes approve-envelope {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  40% { transform: translateY(-5px) rotate(-4deg); }
+  70% { transform: translateY(1px) rotate(1deg); }
+}
+@keyframes approve-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
