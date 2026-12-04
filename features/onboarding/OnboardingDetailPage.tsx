@@ -7,7 +7,7 @@ import { useStore } from '../../lib/store'
 import type { Task } from '../../lib/types'
 import { cn, fmtDate, fullName, timeAgo } from '../../lib/utils'
 import { can, ONBOARDING_STAGES, onboardingProgress, onboardingStatus } from '../../lib/workflow'
-import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, KeyValue, ProgressRing, useToast } from '../../components/ui'
+import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, KeyValue, PageTitle, ProgressRing, useToast } from '../../components/ui'
 import { OnboardingStatusBadge, RequestStatusBadge } from '../../components/status'
 import { JourneyTimeline } from '../../components/journey'
 import { StageModal } from '../../components/StageModal'
@@ -42,6 +42,7 @@ export function OnboardingDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle title={fullName(e)} />
       <Link to="/onboarding" className="inline-flex w-fit items-center gap-1.5 text-[13.5px] font-semibold text-ink-2 hover:text-brand">
         <ArrowLeft className="size-4" aria-hidden />{' '}{tr('Onboarding')}</Link>
 

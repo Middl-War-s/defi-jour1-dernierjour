@@ -344,10 +344,22 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     navigate(to)
   }
 
+  // give the focus back to whatever opened the search
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    return () => opener?.focus?.()
+  }, [open])
+
+  useEffect(() => {
+    if (open) document.getElementById(`cmd-option-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, active])
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      if (e.key === 'Tab') e.preventDefault() // results are chosen with the arrow keys
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         setActive((a) => Math.min(a + 1, results.length - 1))
@@ -392,6 +404,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="cmd-results"
+                aria-activedescendant={results[active] ? `cmd-option-${active}` : undefined}
                 className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3"
               />
               <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold text-ink-3">Esc</kbd>
@@ -403,10 +416,11 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                 lastKind = r.kind
                 const Icon = r.icon
                 return (
-                  <li key={r.kind + r.id} role="option" aria-selected={i === active}>
-                    {header && <p className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{r.kind}</p>}
+                  <li key={r.kind + r.id} id={`cmd-option-${i}`} role="option" aria-selected={i === active}>
+                    {header && <p aria-hidden className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{r.kind}</p>}
                     <button
                       type="button"
+                      tabIndex={-1}
                       onMouseEnter={() => setActive(i)}
                       onClick={() => go(r.to)}
                       className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left', i === active ? 'bg-brand-soft' : '')}

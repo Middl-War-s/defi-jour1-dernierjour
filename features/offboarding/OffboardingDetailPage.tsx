@@ -7,7 +7,7 @@ import { useStore } from '../../lib/store'
 import type { Task } from '../../lib/types'
 import { cn, daysFromToday, fmtDate, fmtDateTime, fullName, relativeDay } from '../../lib/utils'
 import { can, closureBlockers, OFFBOARDING_STEPS, offboardingProgress, offboardingStatus, reminderDate } from '../../lib/workflow'
-import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, Field, KeyValue, ProgressRing, Select, Switch, useToast } from '../../components/ui'
+import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, Field, KeyValue, PageTitle, ProgressRing, Select, Switch, useToast } from '../../components/ui'
 import { OffboardingStatusBadge } from '../../components/status'
 import { TaskDrawer, TaskRow } from '../../components/tasks'
 import { NotFound } from '../auth/NotFound'
@@ -44,6 +44,7 @@ export function OffboardingDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle title={fullName(e)} />
       <Link to="/offboarding" className="inline-flex w-fit items-center gap-1.5 text-[13.5px] font-semibold text-ink-2 hover:text-brand">
         <ArrowLeft className="size-4" aria-hidden />{' '}{tr('Offboarding')}</Link>
 

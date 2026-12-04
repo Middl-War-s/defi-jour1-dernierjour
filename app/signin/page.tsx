@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { LogIn } from 'lucide-react'
 import { FlaktLogo } from '../../components/Logo'
-import { Button, Field, Input } from '../../components/ui'
+import { Button, Field, Input, PageTitle } from '../../components/ui'
 import { LanguageToggle } from '../../lib/i18n'
 import { tr } from '../../lib/i18n/t'
 import { createClient } from '../../lib/supabase/client'
@@ -59,6 +59,7 @@ function SignInForm() {
 export default function SignInPage() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
+      <PageTitle title={tr('Sign in')} />
       <div className="airflow relative hidden flex-col justify-between overflow-hidden bg-brand-ink p-12 text-white lg:flex">
         <FlaktLogo className="h-9 text-white" />
         <div>

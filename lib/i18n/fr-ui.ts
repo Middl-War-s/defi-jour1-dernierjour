@@ -1,5 +1,8 @@
 // English → French, interface text (shell, shared components, status labels).
 export const FR_UI: Record<string, string> = {
+  // screen readers
+  '{pct}% complete': '{pct} % terminé',
+  '{done}/{total} tasks': '{done}/{total} tâches',
   // navigation & shell
   Overview: 'Vue d’ensemble',
   Onboarding: 'Intégration',

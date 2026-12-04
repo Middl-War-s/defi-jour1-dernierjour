@@ -263,7 +263,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
             onChange={(e) => setComment(e.target.value)}
             aria-label={tr('Add a comment')}
             placeholder={tr('Add a comment…')}
-            className="h-10 flex-1 rounded-[10px] border border-line-strong bg-surface px-3 text-[14px] text-ink outline-none focus:border-brand"
+            className="h-10 flex-1 rounded-[10px] border border-input bg-surface px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-[var(--ring)]/25"
           />
           <Button type="submit" variant="secondary" icon={Send} disabled={!comment.trim()} aria-label={tr('Post comment')}>
             <span className="hidden sm:inline">{tr('Post')}</span>

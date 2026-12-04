@@ -31,7 +31,7 @@ import type { AppState, Task } from '../../lib/types'
 import { openITRequests, pendingApprovalsAll, approvalsFor, directory } from '../../lib/selectors'
 import { cn, daysFromToday, fmtDate, fullName, parseISO, relativeDay, todayISO } from '../../lib/utils'
 import { onboardingProgress, onboardingStatus, ONBOARDING_STAGES, type OnboardingStatus } from '../../lib/workflow'
-import { Avatar, Button, Card, CardHeader, EmptyState, ProgressRing, Segmented, StatCard } from '../../components/ui'
+import { Avatar, Button, Card, CardHeader, EmptyState, PageTitle, ProgressRing, Segmented, StatCard } from '../../components/ui'
 import { OnboardingStatusBadge } from '../../components/status'
 import { TaskDrawer, TaskRow } from '../../components/tasks'
 
@@ -81,6 +81,7 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
+      <PageTitle title={tr('Overview')} />
       {/* ------------------------------------------------ Hero */}
       <section aria-labelledby="hero-title" className="airflow relative overflow-hidden rounded-[22px] bg-brand-ink text-white shadow-card dark:border dark:border-line">
         <HeroArt />
