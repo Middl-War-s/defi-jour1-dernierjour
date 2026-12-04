@@ -119,10 +119,12 @@ export function onboardingProgress(state: AppState, caseId: string): CaseProgres
   return { done, total: tasks.length, pct: pct(done, tasks.length), stages, currentStage }
 }
 
-export type OnboardingStatus = 'in_progress' | 'waiting' | 'completed' | 'not_started'
+export type OnboardingStatus = 'in_progress' | 'waiting' | 'paused' | 'completed' | 'not_started'
 
 export function onboardingStatus(state: AppState, c: OnboardingCase): { status: OnboardingStatus; reason?: string } {
   if (c.completedAt) return { status: 'completed' }
+  if (c.pausedAt) return { status: 'paused', reason: c.pauseReason }
+  if (c.accountRequest?.status === 'pending') return { status: 'waiting', reason: tr('Account request awaiting approval') }
   const reqs = state.equipmentRequests.filter((r) => r.caseId === c.id)
   const blocked = reqs.find((r) => r.status === 'waiting_approval')
   if (blocked) return { status: 'waiting', reason: tr('{category} purchase awaiting approval', { category: blocked.category }) }
@@ -183,6 +185,10 @@ export type Permission =
   | 'employee.create'
   | 'employee.edit'
   | 'onboarding.create'
+  | 'onboarding.pause'
+  | 'account.approve'
+  | 'retention.manage'
+  | 'data.anonymize'
   | 'offboarding.create'
   | 'equipment.manage'
   | 'account.manage'
@@ -194,11 +200,11 @@ export type Permission =
   | 'reports.view'
 
 const MATRIX: Record<Role, Permission[]> = {
-  hr: ['employee.create', 'employee.edit', 'onboarding.create', 'offboarding.create', 'reports.view', 'audit.view'],
+  hr: ['employee.create', 'employee.edit', 'onboarding.create', 'onboarding.pause', 'offboarding.create', 'retention.manage', 'reports.view', 'audit.view'],
   it: ['equipment.manage', 'account.manage', 'closure.confirm', 'reports.view'],
   manager: ['approve', 'reports.view'],
   // The System Administrator can do everything the other roles can.
-  admin: ['employee.create', 'employee.edit', 'onboarding.create', 'offboarding.create', 'equipment.manage', 'account.manage', 'closure.confirm', 'approve', 'settings.workflow', 'users.manage', 'audit.view', 'reports.view'],
+  admin: ['employee.create', 'employee.edit', 'onboarding.create', 'onboarding.pause', 'account.approve', 'retention.manage', 'data.anonymize', 'offboarding.create', 'equipment.manage', 'account.manage', 'closure.confirm', 'approve', 'settings.workflow', 'users.manage', 'audit.view', 'reports.view'],
 }
 
 export function can(role: Role, p: Permission) {

@@ -115,7 +115,7 @@ export async function seed(db, root) {
   }
   // Lucas is leaving.
   await step('departure', async () =>
-    call('hr', 'create_departure', { p: { employeeId: existing.lucas, departureDate: await day(5), reason: 'Resignation', hrId: u.hr, itId: u.it, managerId: u.manager2, notes: 'Handover to Hugo Lefèvre.' } }),
+    call('hr', 'declare_departure', { p: { employeeId: existing.lucas, departureDate: await day(5), reason: 'Resignation', hrId: u.hr, itId: u.it, managerId: u.manager2, notes: 'Handover to Hugo Lefèvre.' } }),
   )
   return true
 }

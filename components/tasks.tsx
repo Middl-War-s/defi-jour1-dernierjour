@@ -11,20 +11,23 @@ import { PriorityBadge, TaskStatusBadge } from './status'
 import { Avatar, Badge, Button, ConfirmDialog, Drawer, Field, KeyValue, Select, Textarea, useToast } from './ui'
 
 export function useTaskPermissions() {
-  const { role, me } = useStore()
+  const { role, me, state } = useStore()
+  const paused = (t: Task) => !!state.onboarding.find((c) => c.id === t.caseId)?.pausedAt
   return {
-    canComplete: (t: Task) => !t.system && t.status !== 'pending_approval' && (role === 'admin' || t.assigneeId === me.id || teamForRole(role) === t.team),
-    canDecide: (t: Task) => t.status === 'pending_approval' && (role === 'admin' || (can(role, 'approve') && (t.approverId === me.id || !t.approverId))),
+    paused,
+    canComplete: (t: Task) => !t.system && !paused(t) && t.status !== 'pending_approval' && (role === 'admin' || t.assigneeId === me.id || teamForRole(role) === t.team),
+    // nobody approves their own request
+    canDecide: (t: Task) => !paused(t) && t.status === 'pending_approval' && t.submittedBy !== me.id && (role === 'admin' || (can(role, 'approve') && (t.approverId === me.id || !t.approverId))),
   }
 }
 
 export function TaskCheck({ task, onOpen }: { task: Task; onOpen?: () => void }) {
   const { actions } = useStore()
   const toast = useToast()
-  const { canComplete } = useTaskPermissions()
+  const { canComplete, paused } = useTaskPermissions()
   const done = task.status === 'done'
   const disabled = !canComplete(task) && !done
-  const reason = task.system ? tr('Completed automatically by the workflow') : task.status === 'pending_approval' ? tr('Waiting for approval') : disabled ? tr('Not assigned to your team') : undefined
+  const reason = task.system ? tr('Completed automatically by the workflow') : paused(task) ? tr('This onboarding is paused.') : task.status === 'pending_approval' ? tr('Waiting for approval') : disabled ? tr('Not assigned to your team') : undefined
 
   return (
     <button
@@ -263,7 +266,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
             onChange={(e) => setComment(e.target.value)}
             aria-label={tr('Add a comment')}
             placeholder={tr('Add a comment…')}
-            className="h-10 flex-1 rounded-[10px] border border-line-strong bg-surface px-3 text-[14px] text-ink outline-none focus:border-brand"
+            className="h-10 flex-1 rounded-[10px] border border-input bg-surface px-3 text-[14px] text-ink outline-none focus:border-brand focus:ring-4 focus:ring-[var(--ring)]/25"
           />
           <Button type="submit" variant="secondary" icon={Send} disabled={!comment.trim()} aria-label={tr('Post comment')}>
             <span className="hidden sm:inline">{tr('Post')}</span>

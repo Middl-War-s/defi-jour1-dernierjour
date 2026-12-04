@@ -5,6 +5,7 @@ import { Link, useNavigate } from '../../lib/router'
 import { AlertTriangle, BellRing, CheckCircle2, Lock, MailWarning, Plus, ServerCog, UserMinus } from 'lucide-react'
 import { useStore, type NewDepartureForm } from '../../lib/store'
 import type { DepartureReason } from '../../lib/types'
+import { RetentionFields } from './Retention'
 import { addDays, cn, daysFromToday, fmtDate, fullName, relativeDay, todayISO } from '../../lib/utils'
 import { can, closureBlockers, OFFBOARDING_STEPS, offboardingProgress, offboardingStatus, reminderDate, type OffboardingStatus } from '../../lib/workflow'
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchInput, Segmented, Select, StatCard, Textarea, useToast } from '../../components/ui'
@@ -184,7 +185,7 @@ function NewDepartureModal({ open, onClose, onCreated }: { open: boolean; onClos
   const hrPeople = state.employees.filter((e) => e.staff === 'hr' || e.staff === 'admin')
   const itPeople = state.employees.filter((e) => e.staff === 'it' || e.staff === 'admin')
   const managers = state.employees.filter((e) => e.staff === 'manager' || e.staff === 'admin')
-  const blank: NewDepartureForm = { employeeId: '', departureDate: addDays(todayISO(), 30), reason: 'Resignation', hrId: me.id, itId: itPeople[0]?.id ?? '', managerId: '', notes: '' }
+  const blank: NewDepartureForm = { employeeId: '', departureDate: addDays(todayISO(), 30), reason: 'Resignation', hrId: me.id, itId: itPeople[0]?.id ?? '', managerId: '', notes: '', retentionClass: 'standard', retentionReason: '' }
   const [f, setF] = useState<NewDepartureForm>(blank)
   const [err, setErr] = useState<Record<string, string>>({})
   const emp = state.employees.find((e) => e.id === f.employeeId)
@@ -196,6 +197,7 @@ function NewDepartureModal({ open, onClose, onCreated }: { open: boolean; onClos
     else if (emp && f.departureDate < emp.startDate) e.departureDate = tr('The departure date is before the start date.')
     if (!f.managerId) e.managerId = tr('Select the manager.')
     if (!f.itId) e.itId = tr('Select the IT responsible.')
+    if (f.retentionClass === 'long' && !f.retentionReason.trim()) e.retentionReason = tr('Give a reason for the long retention period.')
     setErr(e)
     if (Object.keys(e).length) {
       document.getElementById(`d-${Object.keys(e)[0]}`)?.focus()
@@ -294,6 +296,7 @@ function NewDepartureModal({ open, onClose, onCreated }: { open: boolean; onClos
         </Field>
         <div className="rounded-xl border border-info/25 bg-info-soft px-4 py-3 text-[12.5px] text-info sm:col-span-1">{tr('Mailbox follow-up:')}{' '}<strong>{state.settings.emailRetentionDays}{' '}{tr('days')}</strong>{' '}{tr('after the last day (policy set by a System Administrator). Planned closure:')}{' '}{fmtDate(addDays(f.departureDate || todayISO(), state.settings.emailRetentionDays))}.
         </div>
+        <RetentionFields idPrefix="d" value={f.retentionClass} reason={f.retentionReason} error={err.retentionReason} onChange={(retentionClass, retentionReason) => setF({ ...f, retentionClass, retentionReason })} />
         <Field label={tr('Notes')} hint={tr('Optional — handover details, context')} className="sm:col-span-2" htmlFor="d-notes">
           <Textarea id="d-notes" value={f.notes} onChange={(ev) => setF({ ...f, notes: ev.target.value })} />
         </Field>

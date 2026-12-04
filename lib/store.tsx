@@ -7,7 +7,8 @@ import { CloudOff, Lock } from 'lucide-react'
 import { Button, Card, EmptyState, Skeleton, useToast } from '../components/ui'
 import { createClient } from './supabase/client'
 import { DataError, loadDatabase, PHOTO_BUCKET, signPhotos, toDataError } from './data/load'
-import { fromRole, toState } from './data/mappers'
+import { fromRole, toRole, toState } from './data/mappers'
+import { EmployeeSpace } from '../features/portal/EmployeeSpace'
 import { tr } from './i18n/t'
 import type {
   AccessItem,
@@ -19,6 +20,7 @@ import type {
   Equipment,
   ITRequirements,
   NotificationCategory,
+  RetentionClass,
   Role,
   Settings,
   TaskStatus,
@@ -48,9 +50,12 @@ export interface NewDepartureForm {
   itId: string
   managerId: string
   notes: string
+  retentionClass: RetentionClass
+  retentionReason: string
 }
 
 const DEVICE_KEY = 'fg-lifecycle-ui'
+const LIVE_TABLES = ['onboardings', 'offboardings', 'tasks', 'account_requests', 'notifications']
 type Device = Pick<Settings, 'theme' | 'sidebarCollapsed'>
 
 function readDevice(): Device {
@@ -109,7 +114,19 @@ function useStoreValue() {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') window.location.assign('/signin')
     })
+    // live updates (row-level security applies); the timer above remains the fallback
+    let burst: number | undefined
+    const live = supabase.channel('lifecycle')
+    for (const table of LIVE_TABLES) {
+      live.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+        window.clearTimeout(burst)
+        burst = window.setTimeout(() => void reload(), 400)
+      })
+    }
+    live.subscribe()
     return () => {
+      window.clearTimeout(burst)
+      void supabase.removeChannel(live)
       window.clearInterval(timer)
       window.removeEventListener('focus', refresh)
       data.subscription.unsubscribe()
@@ -204,7 +221,18 @@ function useStoreValue() {
         return r?.data ?? null
       },
       updateEmployee: (id: string, patch: Partial<Employee>) => ok(call('update_employee', { p_id: id, p: patch })),
-      createAccounts: (caseId: string) => ok(call('create_accounts', { p_case: caseId })),
+      requestAccount: (caseId: string) => ok(call('request_account', { p_case: caseId })),
+      decideAccountRequest: (requestId: string, approve: boolean, note: string) => ok(call('decide_account_request', { p_request: requestId, p_approve: approve, p_note: note })),
+      sendAccess: async (employeeId: string) => {
+        const r = await run<{ test: boolean }>('access' + employeeId, async () => {
+          const res = await fetch('/api/employee-access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ employeeId }) })
+          const json = await res.json().catch(() => ({}))
+          return res.ok ? { data: json, error: null } : { data: null, error: { message: json.error ?? 'The access could not be created. Try again.' }, status: res.status }
+        })
+        return r?.data ?? null
+      },
+      pauseOnboarding: (caseId: string, reason: string) => ok(call('pause_onboarding', { p_case: caseId, p_reason: reason })),
+      resumeOnboarding: (caseId: string) => ok(call('resume_onboarding', { p_case: caseId })),
 
       // ------------------------------------------------------------ tasks
       setTaskStatus: (id: string, s: TaskStatus) => ok(call('set_task_status', { p_id: id, p_status: s })),
@@ -226,7 +254,7 @@ function useStoreValue() {
       setEquipmentStatus: (id: string, s: 'available' | 'maintenance' | 'unavailable') => ok(call('set_equipment_status', { p_id: id, p_status: s })),
 
       // ------------------------------------------------------------ offboarding
-      createDeparture: async (f: NewDepartureForm): Promise<string | null> => (await call<string>('create_departure', { p: f }))?.data ?? null,
+      createDeparture: async (f: NewDepartureForm): Promise<string | null> => (await call<string>('declare_departure', { p: f }))?.data ?? null,
       setAccessDecision: (caseId: string, itemId: string, decision: AccessItem['decision']) => ok(call('set_access_decision', { p_case: caseId, p_item: itemId, p_decision: decision })),
       completeAccessReview: (caseId: string) => ok(call('complete_access_review', { p_case: caseId })),
       saveEmailFollowup: (caseId: string, forwardingTo: string, autoReply: boolean) => ok(call('save_email_followup', { p_case: caseId, p_forwarding: forwardingTo, p_auto_reply: autoReply })),
@@ -234,13 +262,24 @@ function useStoreValue() {
       approveClosure: (caseId: string) => ok(call('approve_closure', { p_case: caseId })),
       confirmEquipmentReturned: (caseId: string) => ok(call('confirm_equipment_returned', { p_case: caseId })),
       closeAccount: (caseId: string) => ok(call('close_account', { p_case: caseId })),
+      setRetention: (caseId: string, period: RetentionClass, reason: string) => ok(call('set_retention', { p_case: caseId, p_class: period, p_reason: reason })),
+      anonymize: async (caseId: string, confirm: string) => {
+        const r = await call<string | null>('anonymize_employee', { p_case: caseId, p_confirm: confirm })
+        if (!r) return false
+        if (r.data) {
+          const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([r.data])
+          if (error) toast({ tone: 'danger', title: tr('The photo could not be deleted'), body: tr('Delete it from the storage bucket: {item}', { item: r.data }) })
+        }
+        return true
+      },
     }
-  }, [reload, run, supabase, userId])
+  }, [reload, run, supabase, toast, userId])
 
   const ready = useMemo(() => {
     if (status.kind !== 'ready') return null
     const { db, userId: id, photos } = status.snapshot
-    const role = toState(db, { userId: id, role: 'manager', device, photos }).users.find((u) => u.id === id)?.role
+    // decided before mapping: without a role the settings and files are not readable
+    const role = toRole(db.profiles.find((p) => p.id === id)?.role)
     if (!role) return { state: null }
     const state: AppState = toState(db, { userId: id, role, device, photos })
     const user = state.users.find((u) => u.id === id)!
@@ -319,16 +358,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   if (!ready) return <LoadingScreen />
   if (!ready.state) {
     return (
-      <main className="min-h-dvh bg-canvas px-4 pt-16">
-        <Card className="mx-auto max-w-lg">
-          <EmptyState
-            icon={Lock}
-            title={tr('No role assigned yet')}
-            body={tr('Ask a System Administrator to give your account a role.')}
-            action={<Button variant="outline" onClick={() => void signOut()}>{tr('Sign out')}</Button>}
-          />
-        </Card>
-      </main>
+      <EmployeeSpace
+        onSignOut={() => void signOut()}
+        fallback={
+          <main className="min-h-dvh bg-canvas px-4 pt-16">
+            <Card className="mx-auto max-w-lg">
+              <EmptyState
+                icon={Lock}
+                title={tr('No role assigned yet')}
+                body={tr('Ask a System Administrator to give your account a role.')}
+                action={<Button variant="outline" onClick={() => void signOut()}>{tr('Sign out')}</Button>}
+              />
+            </Card>
+          </main>
+        }
+      />
     )
   }
   return <StoreCtx.Provider value={{ state: ready.state, user: ready.user, me: ready.me, role: ready.role, actions }}>{children}</StoreCtx.Provider>

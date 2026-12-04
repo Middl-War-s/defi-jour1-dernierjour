@@ -33,6 +33,7 @@ export interface Employee {
   status: EmployeeStatus
   photo?: string // data URL uploaded by HR
   hue: number // avatar colour seed
+  invitedAt?: string // their own access was e-mailed
   /** Set for application users (HR, IT, managers) who are not rows of the employee directory. */
   staff?: Role
 }
@@ -49,6 +50,7 @@ export interface Account {
   email: string
   name: string
   role: Role | null
+  newEmployee?: boolean // own access of an employee, without an internal role
 }
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
@@ -86,6 +88,7 @@ export interface Task {
   status: TaskStatus
   requiresApproval?: boolean
   approverId?: string
+  submittedBy?: string // who asked for the approval
   system?: 'equipment' | 'account' // tasks driven by a workflow, not completed by hand
   comments: TaskComment[]
   history: TaskEvent[]
@@ -104,6 +107,16 @@ export interface ITRequirements {
 
 export type AccountStatus = 'not_requested' | 'pending' | 'created'
 
+export interface AccountRequest {
+  id: string
+  status: 'pending' | 'approved' | 'refused'
+  requestedBy: string
+  requestedAt: string
+  decidedBy?: string
+  decidedAt?: string
+  note?: string
+}
+
 export interface OnboardingCase {
   id: string
   employeeId: string
@@ -113,6 +126,9 @@ export interface OnboardingCase {
   createdAt: string
   it: ITRequirements
   accountStatus: AccountStatus
+  accountRequest?: AccountRequest // the latest one
+  pausedAt?: string
+  pauseReason?: string
   completedAt?: string
 }
 
@@ -179,6 +195,8 @@ export interface AccessItem {
   decision: 'pending' | 'revoke' | 'retain'
 }
 
+export type RetentionClass = 'standard' | 'long'
+
 export interface OffboardingCase {
   id: string
   employeeId: string
@@ -193,6 +211,10 @@ export interface OffboardingCase {
   forwardingTo?: string // employee id receiving mail follow-up
   autoReply: boolean
   retentionDays: number // snapshot of policy at declaration time
+  retentionClass: RetentionClass // how long personal data is kept after closure
+  retentionReason?: string
+  retentionUntil?: string // set when the accounts are closed
+  anonymizedAt?: string
   closureDate: string // departureDate + retentionDays
   remindersSentAt?: string
   managerApprovedAt?: string
@@ -233,6 +255,7 @@ export interface Settings {
   emailRetentionDays: number
   reminderLeadDays: number
   requireManagerApprovalForClosure: boolean
+  retentionMonths: Record<RetentionClass, number>
   notificationPrefs: Record<NotificationCategory, boolean>
   sidebarCollapsed: boolean
 }

@@ -64,7 +64,7 @@ export function JourneyTimeline({ stages, current, onSelect, compact }: { stages
                   <span className="mt-auto pt-4">
                     <span className="mb-1.5 flex items-center justify-between text-[12px]">
                       <span className="font-semibold text-ink tabular">{s.pct}%</span>
-                      <span className="text-ink-3">{s.caption ?? `${s.done}/${s.total} tasks`}</span>
+                      <span className="text-ink-3">{s.caption ?? tr('{done}/{total} tasks', { done: s.done, total: s.total })}</span>
                     </span>
                     <span className="block h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
                       <motion.span

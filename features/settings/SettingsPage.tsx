@@ -133,7 +133,7 @@ export function SettingsPage() {
                         </div>
                       </div>
                       {self ? (
-                        <Badge icon={Lock}>{a.role ? tr(ROLE_LABEL[a.role]) : tr('No role')}</Badge>
+                        <Badge icon={Lock}>{a.role ? tr(ROLE_LABEL[a.role]) : tr(a.newEmployee ? 'New employee' : 'No role')}</Badge>
                       ) : (
                         <Select
                           aria-label={tr('Role of {name}', { name: a.name })}

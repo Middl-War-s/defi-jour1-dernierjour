@@ -226,7 +226,7 @@ export function ProgressRing({ value, size = 44, stroke = 4, tone = 'var(--brand
   const c = 2 * Math.PI * r
   const reduce = useReducedMotion()
   return (
-    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={`${value}% complete`}>
+    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={tr('{pct}% complete', { pct: value })}>
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth={stroke} />
         <motion.circle
@@ -250,10 +250,33 @@ export function ProgressRing({ value, size = 44, stroke = 4, tone = 'var(--brand
 
 // ---------------------------------------------------------------- Form fields
 
+interface FieldInfo {
+  id: string
+  describedBy?: string
+  required?: boolean
+  invalid: boolean
+}
+const FieldCtx = createContext<FieldInfo | null>(null)
+
+/** What the surrounding Field tells screen readers about its control. */
+function useFieldProps(own: { id?: string; 'aria-describedby'?: string; 'aria-required'?: boolean | 'true' | 'false' }, invalid?: boolean) {
+  const field = useContext(FieldCtx)
+  if (!field || (own.id ?? field.id) !== field.id) return { 'aria-invalid': invalid || undefined }
+  return {
+    id: field.id,
+    'aria-describedby': own['aria-describedby'] ?? field.describedBy,
+    'aria-required': own['aria-required'] ?? (field.required || undefined),
+    'aria-invalid': invalid || field.invalid || undefined,
+  }
+}
+
 export function Field({ label, hint, error, children, required, className, htmlFor }: { label: string; hint?: string; error?: string; children: ReactNode; required?: boolean; className?: string; htmlFor?: string }) {
+  const generated = useId()
+  const id = htmlFor ?? generated
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-[13px] font-semibold text-ink">
+      <label htmlFor={id} className="text-[13px] font-semibold text-ink">
         {label}
         {required && (
           <span className="text-danger" aria-hidden>
@@ -261,13 +284,13 @@ export function Field({ label, hint, error, children, required, className, htmlF
           </span>
         )}
       </label>
-      {children}
+      <FieldCtx.Provider value={{ id, describedBy, required, invalid: !!error }}>{children}</FieldCtx.Provider>
       {error ? (
-        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="flex items-center gap-1 text-[12.5px] font-medium text-danger">
+        <p id={describedBy} role="alert" className="flex items-center gap-1 text-[12.5px] font-medium text-danger">
           <XCircle className="size-3.5" aria-hidden /> {error}
         </p>
       ) : hint ? (
-        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-[12.5px] text-ink-3">{hint}</p>
+        <p id={describedBy} className="text-[12.5px] text-ink-3">{hint}</p>
       ) : null}
     </div>
   )
@@ -277,19 +300,22 @@ const inputBase =
   'h-10 w-full rounded-[10px] border bg-surface px-3 text-[14px] text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] outline-none focus:border-brand focus:ring-4 focus:ring-[var(--ring)]/25 disabled:opacity-60'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(function Input({ className, invalid, ...rest }, ref) {
-  return <input ref={ref} aria-invalid={invalid || undefined} className={cn(inputBase, invalid ? 'border-danger' : 'border-line-strong', className)} {...rest} />
+  const field = useFieldProps(rest, invalid)
+  return <input ref={ref} className={cn(inputBase, invalid ? 'border-danger' : 'border-input', className)} {...rest} {...field} />
 })
 
 export function Select({ className, invalid, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
+  const field = useFieldProps(rest, invalid)
   return (
-    <select aria-invalid={invalid || undefined} className={cn(inputBase, 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9', invalid ? 'border-danger' : 'border-line-strong', className)} style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f99' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")` }} {...rest}>
+    <select className={cn(inputBase, 'appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat pr-9', invalid ? 'border-danger' : 'border-input', className)} style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f99' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")` }} {...rest} {...field}>
       {children}
     </select>
   )
 }
 
 export function Textarea({ className, invalid, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
-  return <textarea aria-invalid={invalid || undefined} className={cn(inputBase, 'h-auto min-h-[88px] py-2.5 leading-relaxed', invalid ? 'border-danger' : 'border-line-strong', className)} {...rest} />
+  const field = useFieldProps(rest, invalid)
+  return <textarea className={cn(inputBase, 'h-auto min-h-[88px] py-2.5 leading-relaxed', invalid ? 'border-danger' : 'border-input', className)} {...rest} {...field} />
 }
 
 export function Checkbox({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: string; disabled?: boolean }) {
@@ -297,7 +323,7 @@ export function Checkbox({ checked, onChange, label, description, disabled }: { 
   return (
     <label htmlFor={id} className={cn('group flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors', checked ? 'border-brand/50 bg-brand-softer' : 'border-line hover:border-line-strong', disabled && 'cursor-not-allowed opacity-60')}>
       <input id={id} type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden className={cn('mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand', checked ? 'border-primary bg-primary' : 'border-line-strong bg-surface')}>
+      <span aria-hidden className={cn('mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand', checked ? 'border-primary bg-primary' : 'border-input bg-surface')}>
         {checked && (
           <svg viewBox="0 0 16 16" className="size-3 text-white" fill="none" stroke="currentColor" strokeWidth={2.6}>
             <path d="m3.5 8.5 3 3 6-7" />
@@ -321,7 +347,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn('relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50', checked ? 'bg-success' : 'bg-line-strong')}
+      className={cn('relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50', checked ? 'bg-success' : 'bg-input')}
     >
       <span className={cn('inline-block size-[22px] rounded-full bg-white shadow-[0_2px_6px_rgb(0_0_0/0.2)] transition-transform duration-200', checked ? 'translate-x-[20px]' : 'translate-x-[2px]')} />
     </button>
@@ -331,15 +357,14 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 export function Segmented<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; label: string; className?: string }) {
   const id = useId()
   return (
-    <div role="tablist" aria-label={label} className={cn('scroll-thin inline-flex max-w-full overflow-x-auto rounded-xl bg-surface-3 p-1', className)}>
+    <div role="group" aria-label={label} className={cn('scroll-thin inline-flex max-w-full overflow-x-auto rounded-xl bg-surface-3 p-1', className)}>
       {options.map((o) => {
         const active = o.value === value
         return (
           <button
             key={o.value}
-            role="tab"
             type="button"
-            aria-selected={active}
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn('relative flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap transition-colors', active ? 'text-ink' : 'text-ink-2 hover:text-ink')}
           >
@@ -355,9 +380,28 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
 
 // ---------------------------------------------------------------- Page header / empty
 
+let wantedTitle = ''
+
+/** Names the browser tab after the current page. Renders nothing; use once per page. */
+export function PageTitle({ title }: { title: string }) {
+  useEffect(() => {
+    wantedTitle = `${title} · FläktGroup`
+    const apply = () => {
+      if (document.title !== wantedTitle) document.title = wantedTitle
+    }
+    apply()
+    // the framework writes its default title again after some navigations
+    const observer = new MutationObserver(apply)
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true })
+    return () => observer.disconnect()
+  }, [title])
+  return null
+}
+
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-end md:justify-between">
+      <PageTitle title={title} />
       <div className="min-w-0">
         {eyebrow && <p className="mb-1.5 text-[12px] font-semibold tracking-[0.08em] text-accent uppercase">{eyebrow}</p>}
         <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink sm:text-[30px]">{title}</h1>
@@ -385,6 +429,10 @@ export function EmptyState({ icon: Icon, title, body, action, compact }: { icon:
 
 function useFocusTrap(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
   useEffect(() => {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
@@ -396,7 +444,7 @@ function useFocusTrap(open: boolean, onClose: () => void) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        close.current()
       }
       if (e.key === 'Tab' && node) {
         const f = [...node.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null)
@@ -421,7 +469,7 @@ function useFocusTrap(open: boolean, onClose: () => void) {
       document.body.style.overflow = overflow
       prev?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
   return ref
 }
 
@@ -546,7 +594,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((t: Omit<ToastItem, 'id'>) => {
     const id = Date.now() + Math.random()
     setItems((p) => [...p.slice(-3), { ...t, id }])
-    window.setTimeout(() => setItems((p) => p.filter((x) => x.id !== id)), 4200)
+    // errors and warnings stay until dismissed, so they can be read at any pace
+    if (t.tone === 'success' || t.tone === 'info') window.setTimeout(() => setItems((p) => p.filter((x) => x.id !== id)), 6000)
   }, [])
   const icons = { success: CheckCircle2, info: Info, warning: AlertTriangle, danger: XCircle }
   const colors = { success: 'text-success', info: 'text-info', warning: 'text-warning', danger: 'text-danger' }
@@ -565,7 +614,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 24, transition: { duration: 0.18 } }}
                 transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                role="status"
+                role={t.tone === 'danger' ? 'alert' : 'status'}
                 className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur-md"
               >
                 <Icon className={cn('mt-0.5 size-5 shrink-0', colors[t.tone])} aria-hidden />
@@ -649,7 +698,7 @@ export function StatCard({ icon: Icon, label, value, hint, trend, tone = 'brand'
         {trend && (
           <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-semibold tabular', trend.good ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger')}>
             <span aria-hidden>{trend.up ? '↑' : '↓'}</span> {trend.value}
-            <span className="sr-only">{trend.up ? 'increase' : 'decrease'}</span>
+            <span className="sr-only">{trend.up ? tr('increase') : tr('decrease')}</span>
           </span>
         )}
       </div>
@@ -680,7 +729,7 @@ export function SearchInput({ value, onChange, placeholder, className, label }: 
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
-      <input type="search" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputBase, 'border-line-strong pl-9')} />
+      <input type="search" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cn(inputBase, 'border-input pl-9')} />
     </div>
   )
 }

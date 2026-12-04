@@ -8,7 +8,7 @@ import type { Department, Employee } from '../../lib/types'
 import { DEPARTMENTS, LOCATIONS } from '../../lib/options'
 import { fmtDate, fullName } from '../../lib/utils'
 import { can, offboardingProgress, onboardingProgress } from '../../lib/workflow'
-import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Field, Input, KeyValue, Modal, Progress, Select, useToast } from '../../components/ui'
+import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Field, Input, KeyValue, PageTitle, Modal, Progress, Select, useToast } from '../../components/ui'
 import { EquipmentStatusBadge } from '../../components/status'
 import { NotFound } from '../auth/NotFound'
 import { EMP_STATUS } from './EmployeesPage'
@@ -27,6 +27,7 @@ export function EmployeeProfilePage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle title={fullName(e)} />
       <Link to="/employees" className="inline-flex w-fit items-center gap-1.5 text-[13.5px] font-semibold text-ink-2 hover:text-brand">
         <ArrowLeft className="size-4" aria-hidden />{' '}{tr('Employees')}</Link>
       <Card className="overflow-hidden">

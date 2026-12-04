@@ -15,6 +15,7 @@ import {
   Minus,
   PackageCheck,
   PackageSearch,
+  PauseCircle,
   ShoppingCart,
   Truck,
   UserCheck,
@@ -101,11 +102,13 @@ export function RequestStatusBadge({ status }: { status: EquipmentRequestStatus 
 export function OnboardingStatusBadge({ status }: { status: OnboardingStatus }) {
   switch (status) {
     case 'completed':
-      return <Badge tone="success" icon={CheckCircle2}>{tr('Completed')}</Badge>
+      return <Badge tone="success" icon={CheckCircle2}>{tr('Validated')}</Badge>
     case 'waiting':
       return <Badge tone="warning" icon={Clock}>{tr('Waiting')}</Badge>
+    case 'paused':
+      return <Badge tone="warning" icon={PauseCircle}>{tr('Paused')}</Badge>
     case 'not_started':
-      return <Badge tone="neutral" icon={CircleDashed}>{tr('Not started')}</Badge>
+      return <Badge tone="neutral" icon={CircleDashed}>{tr('Request sent')}</Badge>
     default:
       return <Badge tone="info" icon={Loader}>{tr('In progress')}</Badge>
   }

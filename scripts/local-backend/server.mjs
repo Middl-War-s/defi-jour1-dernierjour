@@ -283,6 +283,12 @@ async function handleStorage(req, res, url, path) {
       paths.map((p) => (visible.includes(p) ? { path: p, error: null, signedURL: `/object/sign/${bucket}/${encodeURIComponent(p)}?token=${exp}.${signObject(bucket, p, exp)}` } : { path: p, error: 'Either the object does not exist or you do not have access to it', signedURL: null })),
     )
   }
+  const remove = path.match(/^\/object\/([a-z0-9-]+)$/)
+  if (remove && req.method === 'DELETE') {
+    const { prefixes = [] } = json(await readBody(req))
+    const { rows } = await asCaller(who, (tx) => tx.query(`delete from storage.objects where bucket_id = $1 and name = any($2::text[]) returning name`, [remove[1], prefixes]))
+    return send(res, 200, rows)
+  }
   const upload = path.match(/^\/object\/([a-z0-9-]+)\/(.+)$/)
   if (upload && req.method === 'POST') {
     const [, bucket, name] = upload
