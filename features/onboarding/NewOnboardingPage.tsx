@@ -59,7 +59,7 @@ export function NewOnboardingPage() {
   if (!can(role, 'onboarding.create')) {
     return (
       <Card className="mx-auto mt-6 max-w-lg">
-        <EmptyState icon={Lock} title={tr('Only HR and Admin can create employee requests')} body={tr('Ask HR or a System Administrator to create the request.')} action={<Button variant="outline" onClick={() => navigate('/onboarding')}>{tr('Back to onboarding')}</Button>} />
+        <EmptyState icon={Lock} title={tr('Only HR can create employee requests')} body={tr('Ask HR to create the request.')} action={<Button variant="outline" onClick={() => navigate('/onboarding')}>{tr('Back to onboarding')}</Button>} />
       </Card>
     )
   }

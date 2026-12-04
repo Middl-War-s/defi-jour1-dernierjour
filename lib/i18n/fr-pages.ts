@@ -71,7 +71,7 @@ export const FR_PAGES: Record<string, string> = {
   'Search name, position, manager': 'Rechercher un nom, un poste, un manager',
   'Search onboarding requests': 'Rechercher des demandes d’intégration',
   'Try another search or filter.': 'Essayez une autre recherche ou un autre filtre.',
-  'Requests are created by HR and Admin': 'Les demandes sont créées par les RH et l’admin',
+  'Requests are created by HR': 'Les demandes sont créées par les RH',
   'Onboarding file not found': 'Dossier d’intégration introuvable',
   'Account status': 'Statut des comptes',
   'Accounts recorded as created': 'Comptes enregistrés comme créés',
@@ -99,7 +99,7 @@ export const FR_PAGES: Record<string, string> = {
 
   // new onboarding form
   'Back to onboarding': 'Retour aux intégrations',
-  'Only HR and Admin can create employee requests': 'Seuls les RH et l’admin peuvent créer des demandes employé',
+  'Only HR can create employee requests': 'Seuls les RH peuvent créer des demandes employé',
   'Sign out and sign in with an HR or Admin account to try the request form.':
     'Déconnectez-vous puis connectez-vous avec un compte RH ou Admin pour essayer le formulaire de demande.',
   'HR starts the journey here. The workflow generates the onboarding plan and notifies IT and the manager.':
