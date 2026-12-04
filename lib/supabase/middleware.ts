@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/signin"];
+const PUBLIC_PATHS = ["/signin", "/welcome"];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -38,7 +38,7 @@ export async function updateSession(request: NextRequest) {
 
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (!user && !isPublic) return redirect(request, supabaseResponse, "/signin", pathname === "/" ? "" : pathname + search);
-  if (user && isPublic) return redirect(request, supabaseResponse, "/", "");
+  if (user && pathname === "/signin") return redirect(request, supabaseResponse, "/", "");
 
   return supabaseResponse;
 }

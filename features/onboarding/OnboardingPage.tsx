@@ -45,6 +45,7 @@ export function OnboardingPage() {
     not_started: rows.filter((r) => r.s.status === 'not_started').length,
     in_progress: rows.filter((r) => r.s.status === 'in_progress').length,
     waiting: rows.filter((r) => r.s.status === 'waiting').length,
+    paused: rows.filter((r) => r.s.status === 'paused').length,
     completed: rows.filter((r) => r.s.status === 'completed').length,
   }
 
@@ -97,10 +98,11 @@ export function OnboardingPage() {
             }}
             options={[
               { value: 'all', label: tr('All'), count: counts.all },
-              { value: 'not_started', label: tr('Not started'), count: counts.not_started },
+              { value: 'not_started', label: tr('Request sent'), count: counts.not_started },
               { value: 'in_progress', label: tr('In progress'), count: counts.in_progress },
               { value: 'waiting', label: tr('Waiting'), count: counts.waiting },
-              { value: 'completed', label: tr('Completed'), count: counts.completed },
+              { value: 'paused', label: tr('Paused'), count: counts.paused },
+              { value: 'completed', label: tr('Validated'), count: counts.completed },
             ]}
           />
           <div className="flex flex-col gap-2 sm:flex-row">

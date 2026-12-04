@@ -118,8 +118,25 @@ describe('onboarding workflow', () => {
   })
 
   it('completes when accounts are created and every task is done or approved', async () => {
-    await refused(u.hr, 'create_accounts', { p_case: caseId })
-    await call(u.it, 'create_accounts', { p_case: caseId })
+    // nobody records an account directly any more
+    for (const who of [u.hr, u.it, u.admin]) await refused(who, 'create_accounts', { p_case: caseId })
+    await refused(u.hr, 'request_account', { p_case: caseId })
+    const first = await call(u.it, 'request_account', { p_case: caseId })
+    await refused(u.it, 'request_account', { p_case: caseId }, /already waiting/)
+    for (const who of [u.it, u.hr, u.manager]) await refused(who, 'decide_account_request', { p_request: first, p_approve: true })
+    await refused(u.admin, 'decide_account_request', { p_request: first, p_approve: false, p_note: ' ' }, /reason/)
+    await call(u.admin, 'decide_account_request', { p_request: first, p_approve: false, p_note: 'Wrong department' })
+    await refused(u.admin, 'decide_account_request', { p_request: first, p_approve: true }, /already been decided/)
+    expect(await one('select account_status from onboardings where id = $1', [caseId])).toEqual({ account_status: 'pending' })
+
+    // an administrator cannot approve their own request
+    const own = await call(u.admin, 'request_account', { p_case: caseId })
+    await refused(u.admin, 'decide_account_request', { p_request: own, p_approve: true }, /own request/)
+    await call(u.admin, 'decide_account_request', { p_request: own, p_approve: false, p_note: 'Withdrawn' })
+    const again = await call(u.admin, 'request_account', { p_case: caseId })
+    const other = await createUser(db, { email: 'admin2@test.local', name: 'Abel Admin', role: 'admin' })
+    await call(other, 'decide_account_request', { p_request: again, p_approve: true })
+    await call(u.admin, 'set_user_role', { p_user: other, p_role: null }) // back to a single administrator
     expect((await one<{ work_email: string }>('select work_email from employees where id = $1', [employeeId])).work_email).toBe('lina.perrin@demo.fr')
 
     const system = await one<{ id: string }>('select id from tasks where onboarding_id = $1 and system_kind is not null limit 1', [caseId])
@@ -134,10 +151,44 @@ describe('onboarding workflow', () => {
     await refused(u.it, 'reassign_task', { p_id: approval.id, p_assignee: u.hr }, /cannot take/)
     await call(u.it, 'add_task_comment', { p_id: approval.id, p_text: 'Done' })
 
+    // an administrator cannot approve a task they submitted
+    await call(u.it, 'set_task_status', { p_id: approval.id, p_status: 'todo' })
+    await call(u.admin, 'set_task_status', { p_id: approval.id, p_status: 'done' })
+    await refused(u.admin, 'decide_task', { p_id: approval.id, p_approve: true }, /own request/)
+    await call(u.manager, 'decide_task', { p_id: approval.id, p_approve: true })
+
     const open = await all<{ id: string; assigned_role: string }>(`select id, assigned_role from tasks where onboarding_id = $1 and status <> 'fait'`, [caseId])
     const actor: Record<string, string> = { rh: u.hr, it: u.it, manager: u.manager }
     for (const t of open) await call(actor[t.assigned_role], 'set_task_status', { p_id: t.id, p_status: 'done' })
     expect((await one<{ done: boolean }>('select completed_at is not null as done from onboardings where id = $1', [caseId])).done).toBe(true)
+  })
+})
+
+describe('pausing an onboarding', () => {
+  let caseId: string
+
+  it('is reserved to HR and administrators, and freezes tasks and account requests', async () => {
+    caseId = await call(u.hr, 'create_onboarding', { p: await request('paul.pause@example.com') })
+    const task = await one<{ id: string }>(`select id from tasks where onboarding_id = $1 and assigned_role = 'rh' and system_kind is null limit 1`, [caseId])
+    await refused(u.it, 'pause_onboarding', { p_case: caseId, p_reason: 'x' })
+    await refused(u.hr, 'pause_onboarding', { p_case: caseId, p_reason: '  ' }, /reason/)
+    await call(u.hr, 'pause_onboarding', { p_case: caseId, p_reason: 'Contract not signed' })
+    await refused(u.hr, 'pause_onboarding', { p_case: caseId, p_reason: 'again' }, /already paused/)
+    await refused(u.hr, 'set_task_status', { p_id: task.id, p_status: 'done' }, /paused/)
+    await refused(u.it, 'request_account', { p_case: caseId }, /paused/)
+    await refused(u.it, 'resume_onboarding', { p_case: caseId })
+    await call(u.admin, 'resume_onboarding', { p_case: caseId })
+    await call(u.hr, 'set_task_status', { p_id: task.id, p_status: 'done' })
+  })
+
+  it('shows requests only to people who can see the file, and refuses direct writes', async () => {
+    await call(u.it, 'request_account', { p_case: caseId })
+    const count = (who: string) => asUser(db, who, async (tx) => (await tx.query('select id from account_requests where onboarding_id = $1', [caseId])).rows.length)
+    expect(await count(u.manager)).toBe(1)
+    expect(await count(u.manager2)).toBe(0)
+    expect(await count(u.nobody)).toBe(0)
+    await expect(asUser(db, u.admin, (tx) => tx.query(`update account_requests set status = 'approved'`))).rejects.toThrow(/permission denied/)
+    await refused(u.nobody, 'request_account', { p_case: caseId })
   })
 })
 
@@ -150,10 +201,12 @@ describe('offboarding workflow', () => {
       values ('Omar', 'Leaving', 'Sales', app_today() - 400, $1) returning id`, [u.manager])).id
     await db.query(`insert into equipment (type, label, category, status, employee_id) values ('Laptop','Old laptop','Laptop','attribue',$1)`, [employeeId])
     const p = { employeeId, departureDate: await day(5), reason: 'Resignation', hrId: u.hr, itId: u.it, managerId: u.manager, notes: '' }
-    await refused(u.manager, 'create_departure', { p })
-    await refused(u.it, 'create_departure', { p })
-    caseId = await call(u.hr, 'create_departure', { p })
-    await refused(u.hr, 'create_departure', { p }, /already exists/)
+    await refused(u.hr, 'create_departure', { p }) // only through declare_departure
+    await refused(u.manager, 'declare_departure', { p })
+    await refused(u.it, 'declare_departure', { p })
+    await refused(u.hr, 'declare_departure', { p: { ...p, retentionClass: 'long' } }, /reason/)
+    caseId = await call(u.hr, 'declare_departure', { p })
+    await refused(u.hr, 'declare_departure', { p }, /already exists/)
     expect(await one('select count(*)::int as n from offboarding_access_items where offboarding_id = $1', [caseId])).toEqual({ n: 6 })
   })
 
@@ -185,6 +238,49 @@ describe('offboarding workflow', () => {
     await call(u.it, 'close_account', { p_case: caseId })
     expect(await one(`select step, status from offboardings where id = $1`, [caseId])).toEqual({ step: 5, status: 'ferme' })
     expect(await one(`select count(*)::int as n from tasks where offboarding_id = $1 and status <> 'fait'`, [caseId])).toEqual({ n: 0 })
+  })
+
+  it('keeps the data for the chosen period, then lets only an administrator anonymise it', async () => {
+    const today = (await one<{ d: string }>('select current_date::text as d')).d
+    const until = async () => (await one<{ d: string }>('select retention_until::text as d from offboardings where id = $1', [caseId])).d
+    const months = async (n: number) => (await one<{ d: string }>(`select ($1::date + make_interval(months => $2::int))::date::text as d`, [today, n])).d
+    expect(await until()).toBe(await months(12))
+    await refused(u.it, 'set_retention', { p_case: caseId, p_class: 'long', p_reason: 'x' })
+    await refused(u.hr, 'set_retention', { p_case: caseId, p_class: 'long', p_reason: ' ' }, /reason/)
+    await call(u.hr, 'set_retention', { p_case: caseId, p_class: 'long', p_reason: 'Pending dispute' })
+    expect(await until()).toBe(await months(60))
+    await refused(u.admin, 'anonymize_employee', { p_case: caseId, p_confirm: 'Omar Leaving' }, /not ended/)
+    await call(u.hr, 'set_retention', { p_case: caseId, p_class: 'standard' })
+
+    await db.exec('update app_settings set demo_offset_days = 800')
+    await db.exec('select run_automations()')
+    await db.exec('select run_automations()')
+    expect(await one(`select count(*)::int as n from notifications where recipient_id = $1 and data->>'key' = 'ret_' || $2::text`, [u.admin, caseId])).toEqual({ n: 1 })
+    // nothing was erased by the job
+    expect(await one('select first_name from employees where id = $1', [employeeId])).toEqual({ first_name: 'Omar' })
+    for (const who of [u.hr, u.it, u.manager]) await refused(who, 'anonymize_employee', { p_case: caseId, p_confirm: 'Omar Leaving' })
+    await refused(u.admin, 'anonymize_employee', { p_case: caseId, p_confirm: 'Omar' }, /full name/)
+    await call(u.admin, 'anonymize_employee', { p_case: caseId, p_confirm: 'Omar Leaving' })
+    await refused(u.admin, 'anonymize_employee', { p_case: caseId, p_confirm: 'Omar Leaving' }, /already/)
+
+    // the name is nowhere in the application tables
+    const tables = await all<{ t: string }>(`select tablename as t from pg_tables where schemaname = 'public'`)
+    const left: string[] = []
+    for (const { t } of tables) if ((await all(`select 1 from public.${t} x where x::text ilike '%Omar%' or x::text ilike '%Leaving%'`)).length) left.push(t)
+    expect(left).toEqual([])
+    await db.exec('update app_settings set demo_offset_days = 60')
+  })
+
+  it('warns HR, IT and the manager once when a departure is behind schedule', async () => {
+    const id = (await one<{ id: string }>(`insert into employees (first_name, last_name, department, start_date, manager_id)
+      values ('Rita', 'Late', 'Sales', app_today() - 100, $1) returning id`, [u.manager])).id
+    const late = await call(u.hr, 'declare_departure', { p: { employeeId: id, departureDate: await day(1), reason: 'Retirement', hrId: u.hr, itId: u.it, managerId: u.manager, notes: '' } })
+    await db.query('update offboardings set mail_closure_date = app_today() + 2 where id = $1', [late])
+    await db.exec('select run_automations()')
+    await db.exec('select run_automations()')
+    const got = await all<{ recipient_id: string }>(`select recipient_id from notifications where title = 'Departure behind schedule' and link = '/offboarding/' || $1::text`, [late])
+    expect(got.map((n) => n.recipient_id).sort()).toEqual([u.hr, u.it, u.manager, u.admin].sort())
+    expect(await one('select step from offboardings where id = $1', [late])).toEqual({ step: 1 })
   })
 
   it('raises one overdue notification per task and recipient', async () => {

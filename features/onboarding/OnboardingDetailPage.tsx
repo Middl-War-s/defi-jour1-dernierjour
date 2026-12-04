@@ -2,16 +2,17 @@ import { tr } from '../../lib/i18n/t'
 import { useState } from 'react'
 import { Link, useParams } from '../../lib/router'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, ChevronDown, KeyRound, Laptop, Mail, MapPin, Phone, ShieldCheck, UserRoundCog } from 'lucide-react'
+import { ArrowLeft, ChevronDown, KeyRound, Laptop, Mail, MapPin, Pause, Phone, Play, ShieldCheck } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import type { Task } from '../../lib/types'
 import { cn, fmtDate, fullName, timeAgo } from '../../lib/utils'
 import { can, ONBOARDING_STAGES, onboardingProgress, onboardingStatus } from '../../lib/workflow'
-import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, KeyValue, PageTitle, ProgressRing, useToast } from '../../components/ui'
+import { Avatar, Badge, Button, Card, CardHeader, EmptyState, KeyValue, PageTitle, ProgressRing, useToast } from '../../components/ui'
 import { OnboardingStatusBadge, RequestStatusBadge } from '../../components/status'
 import { JourneyTimeline } from '../../components/journey'
 import { StageModal } from '../../components/StageModal'
 import { TaskDrawer, TaskRow } from '../../components/tasks'
+import { AccountRequestPanel, PauseDialog } from './AccountRequest'
 import { RequestDialog } from '../equipment/RequestDialog'
 import { NotFound } from '../auth/NotFound'
 
@@ -22,7 +23,7 @@ export function OnboardingDetailPage() {
   const [stage, setStage] = useState<number | null>(null)
   const [taskId, setTaskId] = useState<string | null>(null)
   const [reqId, setReqId] = useState<string | null>(null)
-  const [confirmAccounts, setConfirmAccounts] = useState(false)
+  const [pausing, setPausing] = useState(false)
   const c = state.onboarding.find((x) => x.id === id)
   const p = c ? onboardingProgress(state, c.id) : null
   const [open, setOpen] = useState<Record<number, boolean>>(() => (p ? { [p.currentStage]: true } : {}))
@@ -38,7 +39,7 @@ export function OnboardingDetailPage() {
   const tasks = state.tasks.filter((t) => t.caseId === c.id)
   const reqs = state.equipmentRequests.filter((r) => r.caseId === c.id)
   const activity = state.activity.filter((a) => a.link?.includes(c.id) || tr(a.target, a.vars).includes(fullName(e))).slice(0, 8)
-  const ringTone = s.status === 'completed' ? 'var(--success)' : s.status === 'waiting' ? 'var(--warning)' : 'var(--brand)'
+  const ringTone = s.status === 'completed' ? 'var(--success)' : s.status === 'waiting' || s.status === 'paused' ? 'var(--warning)' : 'var(--brand)'
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,8 +60,15 @@ export function OnboardingDetailPage() {
             <p className="mt-0.5 text-[15px] text-ink-2">
               {tr(e.title)} · {tr(e.department)}
             </p>
-            {s.reason && <p className="mt-1 text-[13px] font-semibold text-warning">{tr('On hold — {reason}', { reason: s.reason })}</p>}
+            {s.reason && <p className="mt-1 text-[13px] font-semibold text-warning">{s.status === 'paused' ? tr('Paused — {note}', { note: s.reason }) : tr('On hold — {reason}', { reason: s.reason })}</p>}
           </div>
+          {!c.completedAt && can(role, 'onboarding.pause') && (
+            c.pausedAt ? (
+              <Button variant="outline" icon={Play} onClick={() => void actions.resumeOnboarding(c.id).then((saved) => saved && toast({ tone: 'success', title: tr('Onboarding resumed') }))}>{tr('Resume')}</Button>
+            ) : (
+              <Button variant="outline" icon={Pause} onClick={() => setPausing(true)}>{tr('Pause')}</Button>
+            )
+          )}
           <div className="flex items-center gap-4 rounded-2xl border border-line px-4 py-3">
             <ProgressRing value={p.pct} size={58} stroke={5} tone={ringTone} />
             <div>
@@ -182,9 +190,7 @@ export function OnboardingDetailPage() {
                 })()}
               </div>
               <p className="text-[12.5px] text-ink-3">{tr('Software')} : {c.it.software.map((x) => tr(x)).join(', ') || '—'}{c.it.permissions.length ? ` · ${tr('Permissions')} : ${c.it.permissions.map((x) => tr(x)).join(', ')}` : ''}</p>
-              {c.accountStatus === 'pending' && can(role, 'account.manage') && (
-                <Button icon={UserRoundCog} onClick={() => setConfirmAccounts(true)}>{tr('Confirm account creation')}</Button>
-              )}
+              <AccountRequestPanel onboarding={c} employee={e} />
             </div>
           </Card>
 
@@ -232,18 +238,7 @@ export function OnboardingDetailPage() {
       <StageModal stage={stage} caseId={c.id} onClose={() => setStage(null)} onOpenTask={(t) => setTaskId(t.id)} />
       <TaskDrawer taskId={taskId} onClose={() => setTaskId(null)} />
       <RequestDialog requestId={reqId} onClose={() => setReqId(null)} />
-      <ConfirmDialog
-        open={confirmAccounts}
-        onClose={() => setConfirmAccounts(false)}
-        title={tr('Confirm account creation?')}
-        confirmLabel={tr('Confirm creation')}
-        body={
-          <>{tr('Record that the directory identity and mailbox for')}{' '}<strong className="text-ink">{fullName(e)}</strong>{' '}{tr('have been created. This app does not create them in an external system.')}</>
-        }
-        onConfirm={() => {
-          void actions.createAccounts(c.id).then((saved) => saved && toast({ tone: 'success', title: tr('Accounts recorded as created'), body: tr('The “Create employee accounts” task is completed.') }))
-        }}
-      />
+      <PauseDialog open={pausing} onClose={() => setPausing(false)} onboarding={c} />
     </div>
   )
 }

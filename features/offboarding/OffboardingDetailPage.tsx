@@ -11,6 +11,7 @@ import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, Field, KeyValue
 import { OffboardingStatusBadge } from '../../components/status'
 import { TaskDrawer, TaskRow } from '../../components/tasks'
 import { NotFound } from '../auth/NotFound'
+import { RetentionCard } from './Retention'
 
 export function OffboardingDetailPage() {
   const { id } = useParams()
@@ -259,6 +260,7 @@ export function OffboardingDetailPage() {
               <KeyValue label={tr('Reminder')}>{c.remindersSentAt ? tr('Sent') : fmtDate(remindOn)}</KeyValue>
             </dl>
           </Card>
+          <RetentionCard offboarding={c} employee={e} />
           <Card>
             <CardHeader title={tr('Assigned people')} />
             <ul className="flex flex-col gap-1 px-3 pb-4">

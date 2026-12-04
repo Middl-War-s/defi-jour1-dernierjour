@@ -145,16 +145,21 @@ export function toState(db: Database, ctx: MapContext): AppState {
       status: off ? (offClosed(off) ? 'departed' : 'offboarding') : onb && !onbClosed(onb) ? 'onboarding' : 'active',
       photo: e.photo_path ? ctx.photos.get(e.photo_path) : undefined,
       hue: hueOf(e.id),
+      invitedAt: e.invited_at ?? undefined,
     }
   })
-  const accounts = db.profiles.map((p) => ({ id: p.id, email: p.email, name: p.full_name || p.email, role: toRole(p.role) }))
+  const logins = new Set(db.employees.map((e) => e.user_id))
+  const accounts = db.profiles.map((p) => ({ id: p.id, email: p.email, name: p.full_name || p.email, role: toRole(p.role), newEmployee: logins.has(p.id) }))
   const staff = db.profiles.flatMap((p) => {
     const role = toRole(p.role)
     return role ? [staffMember(p, role)] : []
   })
 
+  const accountRequests = by([...db.account_requests].sort((a, b) => a.requested_at.localeCompare(b.requested_at)), (r) => r.onboarding_id)
+
   const onboarding: OnboardingCase[] = db.onboardings.map((o) => {
     const done = onbClosed(o)
+    const r = accountRequests.get(o.id)?.at(-1)
     return {
       id: o.id,
       employeeId: o.employee_id,
@@ -164,6 +169,19 @@ export function toState(db: Database, ctx: MapContext): AppState {
       createdAt: o.created_at,
       it: { ...NO_IT, ...(o.it_requirements ?? {}) },
       accountStatus: (o.account_status ?? (done ? 'created' : 'not_requested')) as OnboardingCase['accountStatus'],
+      accountRequest: r
+        ? {
+            id: r.id,
+            status: r.status as 'pending' | 'approved' | 'refused',
+            requestedBy: r.requested_by ?? '',
+            requestedAt: r.requested_at,
+            decidedBy: r.decided_by ?? undefined,
+            decidedAt: r.decided_at ?? undefined,
+            note: r.note ?? undefined,
+          }
+        : undefined,
+      pausedAt: o.paused_at ?? undefined,
+      pauseReason: o.pause_reason ?? undefined,
       completedAt: done ? (o.completed_at ?? o.updated_at) : undefined,
     }
   })
@@ -195,6 +213,10 @@ export function toState(db: Database, ctx: MapContext): AppState {
       equipmentReturned: o.equipment_returned ?? closed,
       completedAt: closed ? (o.completed_at ?? o.updated_at) : undefined,
       notes: o.notes ?? '',
+      retentionClass: o.retention_class === 'long' ? 'long' : 'standard',
+      retentionReason: o.retention_reason ?? undefined,
+      retentionUntil: o.retention_until ?? undefined,
+      anonymizedAt: o.anonymized_at ?? undefined,
     }
   })
 
@@ -213,6 +235,7 @@ export function toState(db: Database, ctx: MapContext): AppState {
     status: TASK_STATUS[t.status] ?? 'todo',
     requiresApproval: t.requires_approval,
     approverId: t.approver_id ?? undefined,
+    submittedBy: t.submitted_by ?? undefined,
     system: (t.system_kind ?? undefined) as Task['system'],
     comments: (comments.get(t.id) ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((c) => ({ id: c.id, authorId: c.author_id ?? '', at: c.created_at, text: c.body })),
     history: (taskEvents.get(t.id) ?? []).sort((a, b) => a.id - b.id).map((e) => ({ at: e.created_at, actorId: e.actor_id ?? 'system', text: e.message, vars: e.vars })),
@@ -308,6 +331,7 @@ export function toState(db: Database, ctx: MapContext): AppState {
       emailRetentionDays: s.mail_follow_days,
       reminderLeadDays: s.reminder_lead_days,
       requireManagerApprovalForClosure: s.require_manager_approval,
+      retentionMonths: { standard: s.retention_standard_months, long: s.retention_long_months },
       notificationPrefs: { onboarding: true, equipment: true, approval: true, account: true, offboarding: true, task: true, ...prefs },
     },
   }

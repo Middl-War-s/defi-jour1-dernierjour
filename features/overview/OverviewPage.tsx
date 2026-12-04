@@ -39,7 +39,7 @@ export function OverviewPage() {
   const { state, me, role } = useStore()
   const navigate = useNavigate()
   const [taskId, setTaskId] = useState<string | null>(null)
-  const [filter, setFilter] = useState<'all' | 'in_progress' | 'waiting' | 'completed'>('all')
+  const [filter, setFilter] = useState<'all' | 'in_progress' | 'waiting' | 'paused' | 'completed'>('all')
 
   const T = todayISO()
   const activeEmployees = directory(state).filter((e) => e.status !== 'departed')
@@ -57,6 +57,7 @@ export function OverviewPage() {
     all: cases.length,
     in_progress: cases.filter((x) => x.s.status === 'in_progress' || x.s.status === 'not_started').length,
     waiting: cases.filter((x) => x.s.status === 'waiting').length,
+    paused: cases.filter((x) => x.s.status === 'paused').length,
     completed: cases.filter((x) => x.s.status === 'completed').length,
   }
   const shown = cases.filter((x) => filter === 'all' || (filter === 'in_progress' ? x.s.status === 'in_progress' || x.s.status === 'not_started' : x.s.status === filter))
@@ -142,7 +143,8 @@ export function OverviewPage() {
                 { value: 'all', label: tr('All'), count: counts.all },
                 { value: 'in_progress', label: tr('In progress'), count: counts.in_progress },
                 { value: 'waiting', label: tr('Waiting'), count: counts.waiting },
-                { value: 'completed', label: tr('Completed'), count: counts.completed },
+                { value: 'paused', label: tr('Paused'), count: counts.paused },
+                { value: 'completed', label: tr('Validated'), count: counts.completed },
               ]}
             />
           </div>
@@ -202,7 +204,7 @@ function EmployeeOnboardingCard({ state, caseId, employeeId, pct, status, reason
           <p className="truncate text-[13px] text-ink-2">{tr(e.title)}</p>
           <p className="truncate text-[12px] text-ink-3">{tr(e.department)}</p>
         </div>
-        <ProgressRing value={pct} size={48} tone={status === 'completed' ? 'var(--success)' : status === 'waiting' ? 'var(--warning)' : 'var(--brand)'} />
+        <ProgressRing value={pct} size={48} tone={status === 'completed' ? 'var(--success)' : status === 'waiting' || status === 'paused' ? 'var(--warning)' : 'var(--brand)'} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-[12.5px]">
         <div>

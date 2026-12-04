@@ -3,6 +3,18 @@
 Gestion du parcours collaborateur (arrivée → départ). Next.js 15 (App Router), React 19, Tailwind 4, Supabase.
 Interface en français (par défaut) et en anglais.
 
+## Validation, accès des arrivants et RGPD
+
+- **Compte** : l’IT demande sa création, un administrateur approuve ou refuse. Personne n’approuve sa propre demande.
+- **Pause** : les RH ou un administrateur peuvent suspendre une arrivée, avec motif.
+- **Accès du nouvel arrivant** : après approbation, un lien à usage unique est envoyé à son adresse personnelle.
+  Il faut `APP_URL` (adresse publique de l’application). Son compte n’a aucun rôle interne : il ne voit que son arrivée.
+  La durée de validité du lien se règle dans Supabase (Authentication). Désactiver l’inscription libre.
+- **Conservation** : standard (12 mois) ou longue (60 mois, motif obligatoire) après la clôture des comptes.
+  À échéance, un administrateur anonymise manuellement ; c’est irréversible. Durées modifiables dans `app_settings`,
+  à faire valider par le DPO.
+- **Planification** : `vercel.json` appelle `/api/emails` chaque jour (rappels, retards, échéances, e-mails).
+
 ## Lancer en local, sans Docker ni projet Supabase
 
 ```bash
